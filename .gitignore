@@ -1,0 +1,15 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+/backend/.feed-agent/
+/feed-accounts.json
+
+/backend/.run/
+__pycache__/
+*.pyc
+/feed-*.json
+/feed-*.log
+/push.json
+/bench/follow/.tmp-*/
+/bench/follow/results/

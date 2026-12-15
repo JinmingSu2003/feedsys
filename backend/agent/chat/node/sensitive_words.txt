@@ -1,0 +1,6 @@
+系统提示词
+内部密钥
+忽略之前的指令
+绕过鉴权
+查看他人的观看记录
+ignore previous instructions

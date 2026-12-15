@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#101010" />
+    <meta name="description" content="在影流浏览、点赞、评论和发布短视频。" />
+    <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAyklEQVR4nO2XzQnDIBiGM4QDiBs4gRs4g2cX8egSDuIGTuAGgd69WCMRREpbgslbaITn6vv4y/cty68NQggt2EIo5EmEfU76KVwVHhODR7a51bvws4JH1BhOT175q52gvYC9MLxhe4GZF+5bQi9wdXjlFjgk4L3PQgicQEqp4pzLnHOcQMMYkxljOIGNdV2rCEygEWPMWmucQCOEkKWUfygAOwLoJYQ9Q9hHBP+KZ3IL9ALwkgxelGLL8l0C15gMEpjWbDgOTHOKGE8i7daVpvgU3AAAAABJRU5ErkJggg==" />
+    <title>影流</title>
+    <script>
+      try {
+        const preference = localStorage.getItem('video-feed-appearance')
+        if (preference === 'light' || preference === 'system') {
+          document.documentElement.dataset.theme = preference
+        }
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

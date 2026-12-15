@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package agent;
+
+option go_package = "feedsys/agent/rpc;agent";
+
+service AgentService {
+  rpc Chat(ChatRequest) returns (ChatResponse);
+}
+
+message ChatRequest {
+  uint64 user_id = 1;
+  string message = 2;
+  optional uint64 video_id = 3;
+}
+
+message ChatResponse {
+  string content = 1;
+}
