@@ -98,8 +98,11 @@ func (vs *VideoService) Delete(ctx context.Context, id uint, authorID uint) erro
 		return err
 	}
 	if vs.cache != nil {
-		cacheKey := vs.cache.Key("video:detail:id=%d", id)
-		_ = vs.cache.Del(context.Background(), cacheKey)
+		cacheKey := vs.cache.Key("video:entity:%d", id)
+		err := vs.cache.Del(context.Background(), cacheKey)
+		if err != nil {
+			return err
+		}
 	}
 	return nil
 }

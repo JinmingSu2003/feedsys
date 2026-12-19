@@ -187,9 +187,15 @@ func (h *SSEHub) UnreadCountHandler(c *gin.Context) {
 		apierror.Write(c, apierror.ErrUnauthorized)
 		return
 	}
+	if c.Request.Context().Err() != nil { // 客户端已走，没必要再查库
+		return
+	}
 
 	var count int64
-	if err := h.db.WithContext(c.Request.Context()).Model(&Notification{}).Where("recipient_id = ? AND is_read = ?", userID, false).Count(&count).Error; err != nil {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := h.db.WithContext(ctx).Model(&Notification{}).
+		Where("recipient_id = ? AND is_read = ?", userID, false).Count(&count).Error; err != nil {
 		apierror.Write(c, err)
 		return
 	}
