@@ -54,6 +54,24 @@ export function requestAIReply(parentID, videoID, message, token) {
   })
 }
 
+export const searchContextSize = 20
+
+export async function askSearchAI({ keyword, videos, sessionID, question, token, signal }) {
+  const search = {
+    session_id: sessionID,
+    keyword: keyword.slice(0, 512),
+    videos: videos.slice(0, searchContextSize).map((video) => ({
+      title: video.title || '未命名视频',
+      author: video.author,
+      description: video.description?.startsWith('feed-seed:') ? '' : video.description,
+      summary: video.aisummary,
+    })),
+  }
+  const reply = await request('/agent/chat', { body: { message: question, search }, token, signal })
+  if (typeof reply?.content !== 'string' || !reply.content.trim()) throw new Error('AI 暂未返回回答，请重试。')
+  return reply.content.trim()
+}
+
 export function deleteComment(commentID, token, signal) {
   return request('/comment/delete', { body: { comment_id: commentID }, token, signal })
 }

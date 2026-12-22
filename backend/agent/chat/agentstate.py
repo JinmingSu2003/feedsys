@@ -8,6 +8,7 @@ class AgentState(TypedDict,total=False):
     User_id:str
     User_name:str
     Video_id:str
+    Search_context: str
     # Summary:str
     History:list[Message]
 

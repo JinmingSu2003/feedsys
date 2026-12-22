@@ -67,9 +67,13 @@ ELASTIC_PASSWORD="${ELASTIC_PASSWORD:-123456}" go run ./cmd
 
 服务启动时检查或创建 `videos` 索引，VideoWorker 异步同步视频的发布与删除。启动时不会回填历史视频。如果未设置 `ELASTIC_PASSWORD` 或连接失败，搜索接口返回 503，其他功能可以继续使用。修复配置后需重启 Go 服务。
 
-### 可选：AI 评论助手
+### 可选的 AI 搜索与评论助手
 
-不启动时其他功能正常，只是 `@ai` 没有回复。先在 `backend/.env` 填 `OPENAI_API_KEY`、`OPENAI_BASE_URL`、`MODEL_NAME`，再启动 gRPC 服务（`127.0.0.1:50051`）：
+登录后可在搜索结果的视频上方连续提问。发送问题时，助手会参考搜索词和当前排序前 20 条视频的标题、作者、简介及已有摘要。打开视频再返回可继续对话。重新搜索、刷新页面或点击“新对话”会开始新的会话。
+
+搜索对话和评论区的 `@ai` 共用 `POST /agent/chat`。搜索对话直接在页面内显示回复，不发布评论。未启动助手时仍可搜索和观看视频。
+
+在 `backend/.env` 填写 `OPENAI_API_KEY`、`OPENAI_BASE_URL` 和 `MODEL_NAME`，然后启动 gRPC 服务（`127.0.0.1:50051`）。
 
 ```bash
 cd backend

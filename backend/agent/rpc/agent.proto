@@ -12,6 +12,20 @@ message ChatRequest {
   uint64 user_id = 1;
   string message = 2;
   optional uint64 video_id = 3;
+  SearchContext search = 4;
+}
+
+message SearchContext {
+  string session_id = 1;
+  string keyword = 2;
+  repeated SearchVideo videos = 3;
+}
+
+message SearchVideo {
+  string title = 1;
+  string author = 2;
+  string description = 3;
+  string summary = 4;
 }
 
 message ChatResponse {

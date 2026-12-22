@@ -1,9 +1,12 @@
 package ai
 
+import agentpb "feedsys/agent/rpc"
+
 type ChatRequest struct {
-	ParentID uint   `json:"parent_id"`
-	VideoID  uint   `json:"video_id"`
-	Message  string `json:"message"`
+	Search   *agentpb.SearchContext `json:"search,omitempty"`
+	ParentID uint                   `json:"parent_id"`
+	VideoID  uint                   `json:"video_id"`
+	Message  string                 `json:"message"`
 }
 
 type AgentChatRequest struct {

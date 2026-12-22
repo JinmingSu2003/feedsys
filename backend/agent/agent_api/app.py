@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -43,12 +44,24 @@ class AgentService(agent_pb2_grpc.AgentServiceServicer):
             return await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "用户或视频 ID 无效。")
 
         thread_id = f"{body.user_id}:{body.video_id}"
+        if request.HasField("search"):
+            thread_id = f"{body.user_id}:search:{request.search.session_id}"
         state: AgentState = {
             "Session_id": thread_id,
             "User_id": str(body.user_id),
             "User_input": body.message,
         }
-        if body.video_id is not None:
+        if request.HasField("search"):
+            # Keep result metadata separate from the user's question and conversation history.
+            state["Search_context"] = json.dumps({
+                "keyword": request.search.keyword,
+                "videos": [
+                    {"position": i, "title": v.title, "author": v.author,
+                     "description": v.description, "summary": v.summary}
+                    for i, v in enumerate(request.search.videos, 1)
+                ],
+            }, ensure_ascii=False)
+        elif body.video_id is not None:
             state["Video_id"] = str(body.video_id)
 
         # 同一会话串行读写检查点，不同用户和视频可并发处理。

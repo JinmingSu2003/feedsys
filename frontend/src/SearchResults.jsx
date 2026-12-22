@@ -4,6 +4,7 @@ import { AuthorLink } from './AuthorLink'
 import { searchVideos } from './api'
 import { EmptyFeed, Feed } from './Feed'
 import { Highlight } from './SearchBar'
+import { SearchChat } from './SearchChat'
 import { VideoCover } from './VideoCover'
 
 const formatCount = new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFractionDigits: 1 })
@@ -66,7 +67,11 @@ function VideoResult({ video, keyword, like, onPlay, onAuthor }) {
       }} onPointerLeave={() => {
         clearTimeout(timer.current)
         setPreview(false)
-      }} onClick={() => onPlay(video)}>
+      }} onClick={() => {
+        clearTimeout(timer.current)
+        setPreview(false)
+        onPlay(video)
+      }}>
       <VideoCover video={video} className="search-cover" fallback={<Film size={30} strokeWidth={1.4} />}>
         {preview && <video className="cover-media search-preview" src={video.playURL} autoPlay loop muted playsInline
           onPlaying={(event) => { event.currentTarget.style.opacity = '1' }} onError={() => setPreview(false)} />}
@@ -120,8 +125,12 @@ function RelatedAuthors({ videos, keyword, onPlay, onAuthor, getFollow, onFollow
   </ul>
 }
 
-export function SearchResults({ keyword, deletedVideoIDs, onPlay, previewVideo, feedProps }) {
+export function SearchResults({ keyword, deletedVideoIDs, onPlay, previewVideo, feedProps, session, onSignIn, onSessionExpired }) {
   const { videos, pending, error, cursor, load } = useResults(keyword)
+  const [guestQuestion, setGuestQuestion] = useState('')
+  useEffect(() => {
+    if (session) setGuestQuestion('')
+  }, [session])
   const [authors, setAuthors] = useState(false)
   const [order, setOrder] = useState('relevance')
   const panel = useRef(null)
@@ -160,52 +169,57 @@ export function SearchResults({ keyword, deletedVideoIDs, onPlay, previewVideo, 
   }
 
   const initialIndex = previewVideo ? visible.findIndex((video) => video.id === previewVideo.id) : -1
-  if (initialIndex >= 0) return <Feed {...feedProps} videos={visible} initialIndex={initialIndex}
-    hasMore={!!cursor && order === 'relevance'} pending={pending} error={error} loadMore={load} />
-
-  if (!visible.length && error) return <EmptyFeed icon={WifiOff} title="搜索失败" detail={error} action="重试" onAction={load} />
-  if (!visible.length && !pending && !cursor) return <EmptyFeed icon={SearchX} title="没有找到相关视频"
-    detail="试试更短的关键词，或搜索作者名。" />
-
-  return <section className="search-results" aria-label={'“' + keyword + '”的搜索结果'}>
-    <div className="search-toolbar">
-      {['视频', '相关作者'].map((label, index) => <button type="button" key={label}
-        aria-pressed={authors === (index === 1)} onClick={() => {
-          position.current = null
-          setAuthors(index === 1)
-          panel.current.scrollTop = 0
-        }}>{label}</button>)}
-      {!authors && <label className="search-sort">
-        <SlidersHorizontal size={15} />
-        <select value={order} aria-label="视频排序" onChange={(event) => {
-          setOrder(event.target.value)
-          panel.current.scrollTop = 0
-        }}>
-          <option value="relevance">综合排序</option>
-          <optgroup label="仅排序已加载的视频">
-            <option value="latest">最新发布</option>
-            <option value="likes">最多点赞</option>
-          </optgroup>
-        </select>
-        <ChevronDown size={14} />
-      </label>}
-    </div>
-    <div ref={panel} className="search-scroll" aria-busy={pending}>
-      {authors ? <RelatedAuthors videos={visible} keyword={keyword} getFollow={feedProps.getFollow}
-        onFollow={feedProps.onFollow} onPlay={play} onAuthor={feedProps.onAuthor} />
-        : <ul className="search-grid">
-          {visible.map((video) => <li key={video.id}>
-            <VideoResult video={video} keyword={keyword} like={feedProps.getLike(video)} onPlay={play} onAuthor={feedProps.onAuthor} />
-          </li>)}
-          {pending && !visible.length && Array.from({ length: 8 }, (_, i) => <li key={i} aria-hidden="true" className="search-skeleton">
-            <span className="search-cover" /><span /><span />
-          </li>)}
-        </ul>}
-      <div className="search-more" ref={more} role="status">
-        {error ? <><span>{error}</span><button type="button" className="secondary" onClick={load}>重试</button></>
-          : pending ? <><LoaderCircle size={18} />正在搜索…</>
-          : cursor ? <button className="secondary" type="button" onClick={load}>加载更多</button> : '没有更多了'}
+  const playing = initialIndex >= 0
+  const empty = !visible.length && !pending && !cursor
+  return <>
+    <section className="search-results" aria-label={'“' + keyword + '”的搜索结果'} hidden={playing}>
+      <div className="search-toolbar">
+        {['视频', '相关作者'].map((label, index) => <button type="button" key={label}
+          aria-pressed={authors === (index === 1)} onClick={() => {
+            position.current = null
+            setAuthors(index === 1)
+            panel.current.scrollTop = 0
+          }}>{label}</button>)}
+        {!authors && <label className="search-sort">
+          <SlidersHorizontal size={15} />
+          <select value={order} aria-label="视频排序" onChange={(event) => {
+            setOrder(event.target.value)
+            panel.current.scrollTop = 0
+          }}>
+            <option value="relevance">综合排序</option>
+            <optgroup label="仅排序已加载的视频">
+              <option value="latest">最新发布</option>
+              <option value="likes">最多点赞</option>
+            </optgroup>
+          </select>
+          <ChevronDown size={14} />
+        </label>}
       </div>
-    </div>
-  </section>
+      <div ref={panel} className="search-scroll" aria-busy={pending}>
+        <SearchChat key={session?.account_id ?? 'guest'} session={session} keyword={keyword} videos={visible}
+          hidden={authors || playing} loading={pending && !visible.length}
+          initialDraft={session ? guestQuestion : ''} onSessionExpired={onSessionExpired}
+          onSignIn={(question) => { setGuestQuestion(question); onSignIn() }} />
+        {empty && error ? <EmptyFeed icon={WifiOff} title="搜索失败" detail={error} action="重试" onAction={load} />
+          : empty ? <EmptyFeed icon={SearchX} title="没有找到相关视频" detail="试试更短的关键词，或搜索作者名。" />
+          : authors ? <RelatedAuthors videos={visible} keyword={keyword} getFollow={feedProps.getFollow}
+          onFollow={feedProps.onFollow} onPlay={play} onAuthor={feedProps.onAuthor} />
+          : <ul className="search-grid">
+            {visible.map((video) => <li key={video.id}>
+              <VideoResult video={video} keyword={keyword} like={feedProps.getLike(video)} onPlay={play} onAuthor={feedProps.onAuthor} />
+            </li>)}
+            {pending && !visible.length && Array.from({ length: 8 }, (_, i) => <li key={i} aria-hidden="true" className="search-skeleton">
+              <span className="search-cover" /><span /><span />
+            </li>)}
+          </ul>}
+        {!empty && <div className="search-more" ref={more} role="status">
+          {error ? <><span>{error}</span><button type="button" className="secondary" onClick={load}>重试</button></>
+            : pending ? <><LoaderCircle size={18} />正在搜索…</>
+            : cursor ? <button className="secondary" type="button" onClick={load}>加载更多</button> : '没有更多了'}
+        </div>}
+      </div>
+    </section>
+    {playing && <Feed {...feedProps} videos={visible} initialIndex={initialIndex}
+      hasMore={!!cursor && order === 'relevance'} pending={pending} error={error} loadMore={load} />}
+  </>
 }

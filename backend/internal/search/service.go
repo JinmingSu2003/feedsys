@@ -113,7 +113,7 @@ func (ss *SearchService) Search_Videos(ctx context.Context, req *SearchRequest) 
 			MultiMatch: &types.MultiMatchQuery{
 				Query:    keyword,
 				Type:     &textquerytype.Crossfields,
-				Operator: &operator.And,
+				Operator: &operator.Or,
 				Fields:   []string{"title^3", "description^2", "aisummary", "username^2", "username.keyword^4"},
 			},
 		},

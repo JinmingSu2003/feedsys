@@ -143,12 +143,13 @@ func Run(initDB bool) error {
 	}
 	defer conn.Close()
 
+	agentClient := agentpb.NewAgentServiceClient(conn)
 	agentWorker := worker.NewAgentWorker(
 		agentConsumerChannel,
 		mq.AgentQueue,
 		commentRepo,
 		commentService,
-		agentpb.NewAgentServiceClient(conn),
+		agentClient,
 	)
 
 	// agentWorker := worker.NewAgentWorker(agentConsumerChannel, mq.AgentQueue, commentRepo, commentService)
@@ -167,7 +168,7 @@ func Run(initDB bool) error {
 	api.RegisterHistoryRoutes(r, db, redisClient)
 	api.RegisterNotificationRoutes(r, db, redisClient, ssehub)
 	api.RegisterCommentRoutes(r, redisClient, db, commentMQ)
-	api.RegisterAgentRoutes(r, db, redisClient, agentMQ)
+	api.RegisterAgentRoutes(r, db, redisClient, agentMQ, agentClient)
 	web.Register(r)
 	return r.Run(":9090")
 }

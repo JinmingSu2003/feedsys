@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x15\x61gent/rpc/agent.proto\x12\x05\x61gent\"S\n\x0b\x43hatRequest\x12\x0f\n\x07user_id\x18\x01 \x01(\x04\x12\x0f\n\x07message\x18\x02 \x01(\t\x12\x15\n\x08video_id\x18\x03 \x01(\x04H\x00\x88\x01\x01\x42\x0b\n\t_video_id\"\x1f\n\x0c\x43hatResponse\x12\x0f\n\x07\x63ontent\x18\x01 \x01(\t2?\n\x0c\x41gentService\x12/\n\x04\x43hat\x12\x12.agent.ChatRequest\x1a\x13.agent.ChatResponseB\x19Z\x17\x66\x65\x65\x64sys/agent/rpc;agentb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x15\x61gent/rpc/agent.proto\x12\x05\x61gent\"y\n\x0b\x43hatRequest\x12\x0f\n\x07user_id\x18\x01 \x01(\x04\x12\x0f\n\x07message\x18\x02 \x01(\t\x12\x15\n\x08video_id\x18\x03 \x01(\x04H\x00\x88\x01\x01\x12$\n\x06search\x18\x04 \x01(\x0b\x32\x14.agent.SearchContextB\x0b\n\t_video_id\"X\n\rSearchContext\x12\x12\n\nsession_id\x18\x01 \x01(\t\x12\x0f\n\x07keyword\x18\x02 \x01(\t\x12\"\n\x06videos\x18\x03 \x03(\x0b\x32\x12.agent.SearchVideo\"R\n\x0bSearchVideo\x12\r\n\x05title\x18\x01 \x01(\t\x12\x0e\n\x06\x61uthor\x18\x02 \x01(\t\x12\x13\n\x0b\x64\x65scription\x18\x03 \x01(\t\x12\x0f\n\x07summary\x18\x04 \x01(\t\"\x1f\n\x0c\x43hatResponse\x12\x0f\n\x07\x63ontent\x18\x01 \x01(\t2?\n\x0c\x41gentService\x12/\n\x04\x43hat\x12\x12.agent.ChatRequest\x1a\x13.agent.ChatResponseB\x19Z\x17\x66\x65\x65\x64sys/agent/rpc;agentb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -33,9 +33,13 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'Z\027feedsys/agent/rpc;agent'
   _globals['_CHATREQUEST']._serialized_start=32
-  _globals['_CHATREQUEST']._serialized_end=115
-  _globals['_CHATRESPONSE']._serialized_start=117
-  _globals['_CHATRESPONSE']._serialized_end=148
-  _globals['_AGENTSERVICE']._serialized_start=150
-  _globals['_AGENTSERVICE']._serialized_end=213
+  _globals['_CHATREQUEST']._serialized_end=153
+  _globals['_SEARCHCONTEXT']._serialized_start=155
+  _globals['_SEARCHCONTEXT']._serialized_end=243
+  _globals['_SEARCHVIDEO']._serialized_start=245
+  _globals['_SEARCHVIDEO']._serialized_end=327
+  _globals['_CHATRESPONSE']._serialized_start=329
+  _globals['_CHATRESPONSE']._serialized_end=360
+  _globals['_AGENTSERVICE']._serialized_start=362
+  _globals['_AGENTSERVICE']._serialized_end=425
 # @@protoc_insertion_point(module_scope)

@@ -26,6 +26,7 @@ type ChatRequest struct {
 	UserId        uint64                 `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
 	VideoId       *uint64                `protobuf:"varint,3,opt,name=video_id,json=videoId,proto3,oneof" json:"video_id,omitempty"`
+	Search        *SearchContext         `protobuf:"bytes,4,opt,name=search,proto3" json:"search,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -81,6 +82,141 @@ func (x *ChatRequest) GetVideoId() uint64 {
 	return 0
 }
 
+func (x *ChatRequest) GetSearch() *SearchContext {
+	if x != nil {
+		return x.Search
+	}
+	return nil
+}
+
+type SearchContext struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	Keyword       string                 `protobuf:"bytes,2,opt,name=keyword,proto3" json:"keyword,omitempty"`
+	Videos        []*SearchVideo         `protobuf:"bytes,3,rep,name=videos,proto3" json:"videos,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchContext) Reset() {
+	*x = SearchContext{}
+	mi := &file_agent_rpc_agent_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchContext) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchContext) ProtoMessage() {}
+
+func (x *SearchContext) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_rpc_agent_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchContext.ProtoReflect.Descriptor instead.
+func (*SearchContext) Descriptor() ([]byte, []int) {
+	return file_agent_rpc_agent_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *SearchContext) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *SearchContext) GetKeyword() string {
+	if x != nil {
+		return x.Keyword
+	}
+	return ""
+}
+
+func (x *SearchContext) GetVideos() []*SearchVideo {
+	if x != nil {
+		return x.Videos
+	}
+	return nil
+}
+
+type SearchVideo struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Title         string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	Author        string                 `protobuf:"bytes,2,opt,name=author,proto3" json:"author,omitempty"`
+	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	Summary       string                 `protobuf:"bytes,4,opt,name=summary,proto3" json:"summary,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchVideo) Reset() {
+	*x = SearchVideo{}
+	mi := &file_agent_rpc_agent_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchVideo) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchVideo) ProtoMessage() {}
+
+func (x *SearchVideo) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_rpc_agent_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchVideo.ProtoReflect.Descriptor instead.
+func (*SearchVideo) Descriptor() ([]byte, []int) {
+	return file_agent_rpc_agent_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *SearchVideo) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *SearchVideo) GetAuthor() string {
+	if x != nil {
+		return x.Author
+	}
+	return ""
+}
+
+func (x *SearchVideo) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *SearchVideo) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
 type ChatResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Content       string                 `protobuf:"bytes,1,opt,name=content,proto3" json:"content,omitempty"`
@@ -90,7 +226,7 @@ type ChatResponse struct {
 
 func (x *ChatResponse) Reset() {
 	*x = ChatResponse{}
-	mi := &file_agent_rpc_agent_proto_msgTypes[1]
+	mi := &file_agent_rpc_agent_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -102,7 +238,7 @@ func (x *ChatResponse) String() string {
 func (*ChatResponse) ProtoMessage() {}
 
 func (x *ChatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_rpc_agent_proto_msgTypes[1]
+	mi := &file_agent_rpc_agent_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -115,7 +251,7 @@ func (x *ChatResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatResponse.ProtoReflect.Descriptor instead.
 func (*ChatResponse) Descriptor() ([]byte, []int) {
-	return file_agent_rpc_agent_proto_rawDescGZIP(), []int{1}
+	return file_agent_rpc_agent_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ChatResponse) GetContent() string {
@@ -129,12 +265,23 @@ var File_agent_rpc_agent_proto protoreflect.FileDescriptor
 
 const file_agent_rpc_agent_proto_rawDesc = "" +
 	"\n" +
-	"\x15agent/rpc/agent.proto\x12\x05agent\"m\n" +
+	"\x15agent/rpc/agent.proto\x12\x05agent\"\x9b\x01\n" +
 	"\vChatRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\x04R\x06userId\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x1e\n" +
-	"\bvideo_id\x18\x03 \x01(\x04H\x00R\avideoId\x88\x01\x01B\v\n" +
-	"\t_video_id\"(\n" +
+	"\bvideo_id\x18\x03 \x01(\x04H\x00R\avideoId\x88\x01\x01\x12,\n" +
+	"\x06search\x18\x04 \x01(\v2\x14.agent.SearchContextR\x06searchB\v\n" +
+	"\t_video_id\"t\n" +
+	"\rSearchContext\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x18\n" +
+	"\akeyword\x18\x02 \x01(\tR\akeyword\x12*\n" +
+	"\x06videos\x18\x03 \x03(\v2\x12.agent.SearchVideoR\x06videos\"w\n" +
+	"\vSearchVideo\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12\x16\n" +
+	"\x06author\x18\x02 \x01(\tR\x06author\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x18\n" +
+	"\asummary\x18\x04 \x01(\tR\asummary\"(\n" +
 	"\fChatResponse\x12\x18\n" +
 	"\acontent\x18\x01 \x01(\tR\acontent2?\n" +
 	"\fAgentService\x12/\n" +
@@ -152,19 +299,23 @@ func file_agent_rpc_agent_proto_rawDescGZIP() []byte {
 	return file_agent_rpc_agent_proto_rawDescData
 }
 
-var file_agent_rpc_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_agent_rpc_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_agent_rpc_agent_proto_goTypes = []any{
-	(*ChatRequest)(nil),  // 0: agent.ChatRequest
-	(*ChatResponse)(nil), // 1: agent.ChatResponse
+	(*ChatRequest)(nil),   // 0: agent.ChatRequest
+	(*SearchContext)(nil), // 1: agent.SearchContext
+	(*SearchVideo)(nil),   // 2: agent.SearchVideo
+	(*ChatResponse)(nil),  // 3: agent.ChatResponse
 }
 var file_agent_rpc_agent_proto_depIdxs = []int32{
-	0, // 0: agent.AgentService.Chat:input_type -> agent.ChatRequest
-	1, // 1: agent.AgentService.Chat:output_type -> agent.ChatResponse
-	1, // [1:2] is the sub-list for method output_type
-	0, // [0:1] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	1, // 0: agent.ChatRequest.search:type_name -> agent.SearchContext
+	2, // 1: agent.SearchContext.videos:type_name -> agent.SearchVideo
+	0, // 2: agent.AgentService.Chat:input_type -> agent.ChatRequest
+	3, // 3: agent.AgentService.Chat:output_type -> agent.ChatResponse
+	3, // [3:4] is the sub-list for method output_type
+	2, // [2:3] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_agent_rpc_agent_proto_init() }
@@ -179,7 +330,7 @@ func file_agent_rpc_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agent_rpc_agent_proto_rawDesc), len(file_agent_rpc_agent_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

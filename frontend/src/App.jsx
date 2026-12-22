@@ -587,7 +587,8 @@ export default function App() {
           {profileSection && !previewVideo ? <Profile key={session?.account_id} {...profileProps} onPlay={setPreviewVideo} />
             : <div className={'watch-layout' + (!author && commentVideo ? ' has-comments' : '')}>
               {searchSection ? <SearchResults key={searchRevision + ':' + keyword} keyword={keyword} deletedVideoIDs={deletedVideoIDs}
-                onPlay={playSearchResult} previewVideo={previewVideo} feedProps={baseFeedProps} />
+                onPlay={playSearchResult} previewVideo={previewVideo} feedProps={baseFeedProps}
+                session={session} onSignIn={() => setDialog('account')} onSessionExpired={handleSessionExpired} />
                 : historySection && !previewVideo ? <WatchHistory key={session?.account_id} session={session}
                 flushHistory={flushHistory} revision={historyRevision} onRetry={refreshHistory}
                 onPlay={setPreviewVideo} onAuthor={openAuthor} deletedVideoIDs={deletedVideoIDs}
