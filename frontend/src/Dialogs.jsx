@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { FileVideo, Heart, Link2, LogOut, Monitor, Moon, RefreshCw, Share2, Sun, Trash2, UploadCloud, X } from 'lucide-react'
+import { AuthorLink } from './AuthorLink'
 import { defaultCoverPath, mediaPath, mediaURL, request, uploadVideo } from './api'
 import { VideoCover } from './VideoCover'
 
@@ -26,7 +27,7 @@ function Dialog({ title, close, busy, className, style, children }) {
   </dialog>
 }
 
-export function ShareDialog({ video, anchor, canDelete, onShare, onDelete, close }) {
+export function ShareDialog({ video, anchor, canDelete, onAuthor, onShare, onDelete, close }) {
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState('')
@@ -69,7 +70,9 @@ export function ShareDialog({ video, anchor, canDelete, onShare, onDelete, close
         <VideoCover className="share-cover" video={video} fallback={<FileVideo size={22} />} />
         <div className="share-preview-copy">
           <strong>{video.title || '未命名视频'}</strong>
-          <span>@{video.author}</span>
+          <span><AuthorLink id={deleting ? null : video.authorID} name={video.author} onAuthor={onAuthor}>
+            @{video.author}
+          </AuthorLink></span>
         </div>
       </div>
       {confirming && canDelete && <p className="share-confirmation">确定删除这条视频？</p>}

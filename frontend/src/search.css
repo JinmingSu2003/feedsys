@@ -189,7 +189,7 @@
   color: var(--muted);
   font-size: .81rem;
 }
-.search-byline span, .search-author-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-byline > :first-child, .search-author-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-byline time { flex: none; }
 .search-authors { padding-top: 0; }
 .search-authors li {
@@ -200,7 +200,7 @@
   padding: 20px 0;
   border-bottom: 1px solid var(--line);
 }
-.search-author-info, .search-author-works { display: flex; align-items: center; gap: 12px; }
+.search-author-info, .search-author-link, .search-author-works { min-width: 0; display: flex; align-items: center; gap: 12px; }
 .search-author-info .avatar { width: 54px; height: 54px; font-size: 1.3rem; }
 .search-author-info button { flex: none; margin-left: auto; min-height: 32px; font-size: .84rem; padding: 0 12px; }
 .search-author-works { overflow: auto; padding: 4px; scrollbar-width: thin; }

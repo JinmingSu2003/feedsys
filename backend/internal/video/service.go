@@ -51,12 +51,8 @@ func (vs *VideoService) Delete(ctx context.Context, id uint, authorID uint) erro
 	return err
 }
 
-func (vs *VideoService) ListByAuthorID(ctx context.Context, authorID uint) ([]Video, error) {
-	videos, err := vs.repo.ListByAuthorID(ctx, int64(authorID))
-	if err != nil {
-		return nil, err
-	}
-	return videos, nil
+func (vs *VideoService) ListByAuthorID(ctx context.Context, authorID uint) (AuthorWorks, error) {
+	return vs.repo.ListByAuthorID(ctx, authorID)
 }
 
 func (vs *VideoService) GetCommentCount(ctx context.Context, id uint) (uint64, error) {

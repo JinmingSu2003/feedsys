@@ -89,11 +89,13 @@ export async function listWatchHistory(token, signal) {
   return videos.map(normalizeVideo)
 }
 
-export async function getMyProfile(token, signal) {
-  const data = await request('/account/profile', { method: 'GET', token, signal })
-  if (!data?.account?.id || typeof data.account.username !== 'string' || !Array.isArray(data.videos) ||
-      !Number.isInteger(data.follower_count) || data.follower_count < 0 ||
-      !Number.isInteger(data.following_count) || data.following_count < 0) {
+export async function getProfile({ authorID, token, signal }) {
+  const path = authorID ? '/account/profile/' + authorID : '/account/profile'
+  const data = await request(path, { method: 'GET', token: authorID ? undefined : token, signal })
+  if (!data?.account?.id || (authorID && data.account.id !== authorID) ||
+      typeof data.account.username !== 'string' || !Array.isArray(data.videos) ||
+      ![data.follower_count, data.following_count, data.video_count, data.total_likes]
+        .every((count) => Number.isInteger(count) && count >= 0)) {
     throw new Error('个人资料加载失败。')
   }
   return { ...data, videos: data.videos.map(normalizeVideo) }

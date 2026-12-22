@@ -159,7 +159,7 @@ func (f *FeedService) ListLatest(ctx context.Context, limit int, latestBefore ti
 		nextTime = int64(basevideos[len(basevideos)-1].CreateTime.UnixMilli())
 	}
 	hasMore := len(basevideos) == limit
-	feedVideos, err := f.buildFeedVideosWithOutFilter(ctx, basevideos, viewerAccountID)
+	feedVideos, err := f.buildFeedVideos(ctx, basevideos, viewerAccountID)
 	if err != nil {
 		return ListLatestResponse{}, err
 	}

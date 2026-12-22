@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MessageCircle, RefreshCw, Send, Trash2, X } from 'lucide-react'
+import { AuthorLink } from './AuthorLink'
 import { deleteComment, getVideoCommentCount, listComments, publishComment, requestAIReply } from './api'
 
 const commentTime = new Intl.DateTimeFormat('zh-CN', {
@@ -18,7 +19,7 @@ function groupComments(items) {
   return Array.from(threads.values()).reverse()
 }
 
-export function Comments({ video, commentCount, session, onSignIn, onSessionExpired, onClose, onCountChange }) {
+export function Comments({ video, commentCount, session, onAuthor, onSignIn, onSessionExpired, onClose, onCountChange }) {
   const [list, setList] = useState({ items: [], pending: true, error: '' })
   const [draft, setDraft] = useState('')
   const [replyTarget, setReplyTarget] = useState(null)
@@ -176,7 +177,8 @@ export function Comments({ video, commentCount, session, onSignIn, onSessionExpi
     return <div className="comment-item">
       <span className="comment-avatar" aria-hidden="true">{Array.from(username)[0]}</span>
       <div className="comment-text">
-        <h3>{comment.parent_id && username === 'AI' ? 'AI 回复' : username}</h3>
+        <h3>{comment.parent_id && username === 'AI' ? 'AI 回复'
+          : <AuthorLink id={comment.author_id} name={username} onAuthor={onAuthor}>{username}</AuthorLink>}</h3>
         {!!nestedReply && <span className="comment-meta">
           {parent ? `回复 @${parent.username || '用户'}` : '回复的评论暂不可见'}
         </span>}

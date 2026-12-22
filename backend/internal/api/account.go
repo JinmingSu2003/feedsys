@@ -19,5 +19,7 @@ func RegisterAccountRoutes(r *gin.Engine, db *gorm.DB, redis *rediscache.Client)
 	group.POST("/login", h.Login)
 	group.GET("/logout", jwt.JWTAuth(repo, redis), h.Logout)
 	group.POST("/refresh", h.Refresh)
-	group.GET("/profile", jwt.JWTAuth(repo, redis), myProfileHandler(db, redis, service))
+	profile := profileHandler(db, redis, service)
+	group.GET("/profile", jwt.JWTAuth(repo, redis), profile)
+	group.GET("/profile/:authorID", profile)
 }

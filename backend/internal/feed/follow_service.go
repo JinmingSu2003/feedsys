@@ -76,7 +76,7 @@ func (ffs *FollowFeedService) ListFollow(ctx context.Context, viewerAccountID ui
 				return ListFollowResponse{}, err
 			}
 			videos = slices.DeleteFunc(videos, func(v *video.Video) bool { return !followedAuthors[v.AuthorID] })
-			items, err := ffs.feedService.buildFeedVideos(ctx, videos, viewerAccountID)
+			items, err := ffs.feedService.buildFeedVideosWithOutFilter(ctx, videos, viewerAccountID)
 			if err != nil {
 				return ListFollowResponse{}, err
 			}
@@ -206,7 +206,7 @@ func (ffs *FollowFeedService) RecallFromInbox(ctx context.Context, viewerAccount
 	if err != nil {
 		return ListFollowResponse{}, err
 	}
-	feedvideos, err := ffs.feedService.buildFeedVideos(ctx, videos, viewerAccountID)
+	feedvideos, err := ffs.feedService.buildFeedVideosWithOutFilter(ctx, videos, viewerAccountID)
 	if err != nil {
 		return ListFollowResponse{}, err
 	}
@@ -266,7 +266,7 @@ func (ffs *FollowFeedService) RecallFromOutbox(ctx context.Context, viewerAccoun
 	if err != nil {
 		return ListFollowResponse{}, err
 	}
-	items, err := ffs.feedService.buildFeedVideos(ctx, videos, viewerAccountID)
+	items, err := ffs.feedService.buildFeedVideosWithOutFilter(ctx, videos, viewerAccountID)
 	if err != nil {
 		return ListFollowResponse{}, err
 	}

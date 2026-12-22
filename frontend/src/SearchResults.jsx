@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown, Film, Heart, LoaderCircle, Plus, SearchX, SlidersHorizontal, WifiOff } from 'lucide-react'
+import { AuthorLink } from './AuthorLink'
 import { searchVideos } from './api'
 import { EmptyFeed, Feed } from './Feed'
 import { Highlight } from './SearchBar'
@@ -48,40 +49,44 @@ function useResults(keyword) {
   return { ...page, load }
 }
 
-function VideoResult({ video, keyword, like, onPlay }) {
+function VideoResult({ video, keyword, like, onPlay, onAuthor }) {
   const [preview, setPreview] = useState(false)
   const timer = useRef()
   useEffect(() => () => clearTimeout(timer.current), [])
   const date = new Date(video.create_time)
   const title = video.title || '未命名视频'
 
-  return <button className="search-video" data-video-id={video.id} type="button" disabled={!video.playURL}
-    aria-label={video.playURL ? '播放 ' + title : title + '，暂时无法播放'}
-    onPointerEnter={(event) => {
-      if (event.pointerType === 'mouse' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        timer.current = setTimeout(() => setPreview(true), 400)
-      }
-    }} onPointerLeave={() => {
-      clearTimeout(timer.current)
-      setPreview(false)
-    }} onClick={() => onPlay(video)}>
-    <VideoCover video={video} className="search-cover" fallback={<Film size={30} strokeWidth={1.4} />}>
-      {preview && <video className="cover-media search-preview" src={video.playURL} autoPlay loop muted playsInline
-        onPlaying={(event) => { event.currentTarget.style.opacity = '1' }} onError={() => setPreview(false)} />}
-      <span className="search-cover-stats"><Heart size={17} fill={like.liked ? 'var(--heart)' : 'none'} />
-        {formatCount.format(like.count)}</span>
-    </VideoCover>
-    <strong title={title}><Highlight text={title} keyword={keyword} /></strong>
+  return <>
+    <button className="search-video" data-video-id={video.id} type="button" disabled={!video.playURL}
+      aria-label={video.playURL ? '播放 ' + title : title + '，暂时无法播放'}
+      onPointerEnter={(event) => {
+        if (event.pointerType === 'mouse' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          timer.current = setTimeout(() => setPreview(true), 400)
+        }
+      }} onPointerLeave={() => {
+        clearTimeout(timer.current)
+        setPreview(false)
+      }} onClick={() => onPlay(video)}>
+      <VideoCover video={video} className="search-cover" fallback={<Film size={30} strokeWidth={1.4} />}>
+        {preview && <video className="cover-media search-preview" src={video.playURL} autoPlay loop muted playsInline
+          onPlaying={(event) => { event.currentTarget.style.opacity = '1' }} onError={() => setPreview(false)} />}
+        <span className="search-cover-stats"><Heart size={17} fill={like.liked ? 'var(--heart)' : 'none'} />
+          {formatCount.format(like.count)}</span>
+      </VideoCover>
+      <strong title={title}><Highlight text={title} keyword={keyword} /></strong>
+    </button>
     <span className="search-byline">
-      <span>@<Highlight text={video.author} keyword={keyword} /></span>
+      <AuthorLink id={video.authorID} name={video.author} onAuthor={onAuthor}>
+        @<Highlight text={video.author} keyword={keyword} />
+      </AuthorLink>
       {Number.isFinite(date.getTime()) && <time dateTime={date.toISOString()} title={date.toLocaleDateString('zh-CN')}>
         {date.getFullYear() === new Date().getFullYear() ? dateFormat.format(date) : date.toLocaleDateString('zh-CN')}
       </time>}
     </span>
-  </button>
+  </>
 }
 
-function RelatedAuthors({ videos, keyword, onPlay, getFollow, onFollow }) {
+function RelatedAuthors({ videos, keyword, onPlay, onAuthor, getFollow, onFollow }) {
   const authors = new Map()
   for (const video of videos) {
     const key = video.authorID ?? video.author
@@ -94,8 +99,10 @@ function RelatedAuthors({ videos, keyword, onPlay, getFollow, onFollow }) {
       const follow = getFollow(authorID)
       return <li key={key}>
         <div className="search-author-info">
-          <span className="avatar">{Array.from(author)[0]}</span>
-          <strong><Highlight text={author} keyword={keyword} /></strong>
+          <AuthorLink className="search-author-link" id={authorID} name={author} onAuthor={onAuthor}>
+            <span className="avatar">{Array.from(author)[0]}</span>
+            <strong><Highlight text={author} keyword={keyword} /></strong>
+          </AuthorLink>
           {follow && <button type="button" className={follow.followed ? 'secondary' : 'primary'}
             disabled={follow.pending} onClick={() => onFollow(authorID)}>
             {follow.followed ? <Check size={15} /> : <Plus size={15} />}
@@ -185,10 +192,10 @@ export function SearchResults({ keyword, deletedVideoIDs, onPlay, previewVideo, 
     </div>
     <div ref={panel} className="search-scroll" aria-busy={pending}>
       {authors ? <RelatedAuthors videos={visible} keyword={keyword} getFollow={feedProps.getFollow}
-        onFollow={feedProps.onFollow} onPlay={play} />
+        onFollow={feedProps.onFollow} onPlay={play} onAuthor={feedProps.onAuthor} />
         : <ul className="search-grid">
           {visible.map((video) => <li key={video.id}>
-            <VideoResult video={video} keyword={keyword} like={feedProps.getLike(video)} onPlay={play} />
+            <VideoResult video={video} keyword={keyword} like={feedProps.getLike(video)} onPlay={play} onAuthor={feedProps.onAuthor} />
           </li>)}
           {pending && !visible.length && Array.from({ length: 8 }, (_, i) => <li key={i} aria-hidden="true" className="search-skeleton">
             <span className="search-cover" /><span /><span />

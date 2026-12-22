@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   Check, ChevronDown, ChevronUp, Film, Heart, LoaderCircle, MessageCircle, Pause, Play, Plus, RefreshCw, Share2, VideoOff, Volume2, VolumeX,
 } from 'lucide-react'
+import { AuthorLink } from './AuthorLink'
 import { VideoCover } from './VideoCover'
 
 const formatCount = new Intl.NumberFormat('zh-CN', { notation: 'compact' })
@@ -24,7 +25,7 @@ export function EmptyFeed({ icon: Icon = Film, title, detail, action, onAction }
 }
 
 function VideoCard({ video, near, selected, active, audio, onVolume, onMute, liked, count, commentCount = 0, pending, onLike,
-  follow, onFollow, onShare, shareOpen, onComments, commentsOpen, watchAccountID, onWatch }) {
+  follow, onFollow, onAuthor, onShare, shareOpen, onComments, commentsOpen, watchAccountID, onWatch }) {
   const player = useRef(null)
   const manuallyPaused = useRef(false)
   const watchedBy = useRef(null)
@@ -167,8 +168,11 @@ function VideoCard({ video, near, selected, active, audio, onVolume, onMute, lik
       </span>}
       <div className="video-caption">
         <div className="video-author">
-          <span className="avatar small" aria-hidden="true">{Array.from(video.author)[0]}</span>
-          <span className="video-author-name">@{video.author}</span>
+          <AuthorLink className="video-author-link" id={video.authorID} name={video.author}
+            onAuthor={onAuthor} tabIndex={active ? 0 : -1}>
+            <span className="avatar small" aria-hidden="true">{Array.from(video.author)[0]}</span>
+            <span className="video-author-name">@{video.author}</span>
+          </AuthorLink>
           {follow && <button type="button" className={'video-follow' + (follow.followed || follow.retry ? ' is-subtle' : '')}
             tabIndex={active ? 0 : -1} disabled={!active || follow.pending} aria-busy={follow.pending}
             aria-label={followLabel} title={followLabel} onClick={() => onFollow(video.authorID)}>
@@ -228,7 +232,7 @@ function VideoCard({ video, near, selected, active, audio, onVolume, onMute, lik
 }
 
 export function Feed({ videos, initialIndex = 0, pending, hasMore, error, loadMore, audio, onVolume, onMute, modalOpen, getLike, getComments,
-  onLike, getFollow, onFollow, onShare, shareVideoID, onComments, commentsVideoID, onActiveVideo, watchAccountID, onWatch }) {
+  onLike, getFollow, onFollow, onAuthor, onShare, shareVideoID, onComments, commentsVideoID, onActiveVideo, watchAccountID, onWatch }) {
   const scroll = useRef(null)
   const [index, setIndex] = useState(initialIndex)
   const [pageVisible, setPageVisible] = useState(() => !document.hidden)
@@ -240,7 +244,7 @@ export function Feed({ videos, initialIndex = 0, pending, hasMore, error, loadMo
   }, [initialIndex])
 
   useEffect(() => {
-    if (activeVideo) onActiveVideo(activeVideo)
+    if (activeVideo) onActiveVideo?.(activeVideo)
   }, [activeVideo, onActiveVideo])
 
   useEffect(() => {
@@ -297,7 +301,7 @@ export function Feed({ videos, initialIndex = 0, pending, hasMore, error, loadMo
           active={position === activeIndex && pageVisible && !modalOpen}
           audio={audio} onVolume={onVolume} onMute={onMute}
           {...getLike(video)} {...getComments?.(video)} onLike={onLike} onShare={onShare}
-          follow={getFollow(video.authorID)} onFollow={onFollow}
+          follow={getFollow(video.authorID)} onFollow={onFollow} onAuthor={onAuthor}
           shareOpen={video.id === shareVideoID} onComments={onComments} commentsOpen={video.id === commentsVideoID}
           watchAccountID={watchAccountID} onWatch={onWatch} />
       </div>)}

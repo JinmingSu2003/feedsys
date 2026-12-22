@@ -1,25 +1,29 @@
 import { useEffect, useState } from 'react'
 import { Film, History as HistoryIcon, Play, WifiOff } from 'lucide-react'
+import { AuthorLink } from './AuthorLink'
 import { listWatchHistory } from './api'
 import { EmptyFeed } from './Feed'
 import { VideoCover } from './VideoCover'
 
-function HistoryCard({ video, onPlay }) {
+function HistoryCard({ video, onPlay, onAuthor }) {
   const title = video.title || '未命名视频'
 
-  return <button className="history-card" type="button" aria-label={video.playURL ? `重播 ${title}` : `${title}，暂时无法播放`}
-    disabled={!video.playURL} onClick={() => onPlay(video)}>
-    <VideoCover video={video} className="history-cover" fallback={<Film size={28} strokeWidth={1.5} />}>
-      {video.playURL && <span className="history-play"><Play size={16} fill="currentColor" /></span>}
-    </VideoCover>
-    <span className="history-card-copy">
+  return <div className="history-card">
+    <button type="button" aria-label={video.playURL ? `重播 ${title}` : `${title}，暂时无法播放`}
+      disabled={!video.playURL} onClick={() => onPlay(video)}>
+      <VideoCover video={video} className="history-cover" fallback={<Film size={28} strokeWidth={1.5} />}>
+        {video.playURL && <span className="history-play"><Play size={16} fill="currentColor" /></span>}
+      </VideoCover>
       <strong title={title}>{title}</strong>
-      <span>{video.playURL ? `@${video.author}` : '暂时无法播放'}</span>
-    </span>
-  </button>
+    </button>
+    <div className="history-byline">
+      {video.playURL ? <AuthorLink id={video.authorID} name={video.author} onAuthor={onAuthor}>@{video.author}</AuthorLink>
+        : '暂时无法播放'}
+    </div>
+  </div>
 }
 
-export function WatchHistory({ session, flushHistory, revision, onRetry, onPlay, deletedVideoIDs, onSignIn, onDiscover, onSessionExpired }) {
+export function WatchHistory({ session, flushHistory, revision, onRetry, onPlay, onAuthor, deletedVideoIDs, onSignIn, onDiscover, onSessionExpired }) {
   const [result, setResult] = useState({ pending: true, videos: [], error: '' })
 
   useEffect(() => {
@@ -55,7 +59,7 @@ export function WatchHistory({ session, flushHistory, revision, onRetry, onPlay,
 
   return <section className="history-panel" aria-label="最近观看的视频" aria-busy={result.pending}>
     <ul className="history-list">
-      {videos.map((video) => <li key={video.id}><HistoryCard video={video} onPlay={onPlay} /></li>)}
+      {videos.map((video) => <li key={video.id}><HistoryCard video={video} onPlay={onPlay} onAuthor={onAuthor} /></li>)}
     </ul>
   </section>
 }

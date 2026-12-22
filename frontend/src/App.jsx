@@ -22,6 +22,11 @@ function queryFromURL() {
   return new URLSearchParams(window.location.search).get('q')?.trim() || ''
 }
 
+function authorFromURL() {
+  const id = Number(new URLSearchParams(window.location.search).get('author'))
+  return Number.isSafeInteger(id) && id > 0 ? { id, videoID: window.history.state?.authorVideoID } : null
+}
+
 function savedSession() {
   try {
     const stored = JSON.parse(sessionStorage.getItem(storageKey))
@@ -32,6 +37,7 @@ function savedSession() {
 }
 
 export default function App() {
+  const [author, setAuthor] = useState(authorFromURL)
   const [keyword, setKeyword] = useState(queryFromURL)
   const [section, setSection] = useState(keyword ? 'search' : 'latest')
   const [searchRevision, setSearchRevision] = useState(0)
@@ -305,6 +311,7 @@ export default function App() {
     setCommentVideo((current) => current?.id === video.id ? null : current)
     setPreviewVideo((current) => current?.id === video.id ? null : current)
     setShareVideo((current) => current?.id === video.id ? null : current)
+    if (author?.videoID) window.history.back()
     notify('视频已删除')
   }
 
@@ -346,24 +353,44 @@ export default function App() {
     setCommentVideo(video)
   }
 
+  function openAuthor(id) {
+    setCommentVideo(null)
+    setShareVideo(null)
+    if (author?.id === id) {
+      if (author.videoID) window.history.back()
+      return
+    }
+    if (!author) window.history.replaceState({ ...window.history.state, section }, '')
+    window.history.pushState({ fromApp: true }, '', '/?author=' + id)
+    setAuthor({ id })
+  }
+
+  function playAuthorWork(video) {
+    window.history.pushState({ ...window.history.state, authorVideoID: video.id }, '')
+    setAuthor({ ...author, videoID: video.id })
+  }
+
   function changeSection(next) {
-    if (section === 'search' && next !== 'search') {
+    if ((author || section === 'search') && next !== 'search') {
       const url = new URL(window.location.href)
+      url.searchParams.delete('author')
       url.searchParams.delete('q')
       window.history.pushState({ section: next }, '', url)
       setKeyword('')
     }
     if (section === 'history' && next !== 'history') flushHistory()
-    if (next !== section || previewVideo) setCommentVideo(null)
+    if (author || next !== section || previewVideo) setCommentVideo(null)
+    setAuthor(null)
     setPreviewVideo(null)
     setSection(next)
   }
 
   function submitSearch(query) {
     const url = new URL(window.location.href)
+    url.searchParams.delete('author')
     url.searchParams.set('q', query)
-    if (section !== 'search') window.history.replaceState({ section }, '')
-    if (query !== keyword) window.history.pushState({}, '', url)
+    if (!author && section !== 'search') window.history.replaceState({ section }, '')
+    if (author || query !== keyword) window.history.pushState({}, '', url)
     else if (previewVideo) window.history.replaceState({}, '', url)
     setKeyword(query)
     setSearchRevision((value) => value + 1)
@@ -378,28 +405,41 @@ export default function App() {
 
   useEffect(() => {
     function navigate(event) {
-      const query = queryFromURL()
-      setKeyword(query)
-      setSection(query ? 'search' : event.state?.section || 'latest')
-      // Only restore the player while the matching result list is still mounted.
-      const restorePlayer = query && query === keyword && event.state?.searchVideoID
-      setPreviewVideo(restorePlayer ? { id: event.state.searchVideoID } : null)
+      const nextAuthor = authorFromURL()
+      setAuthor(nextAuthor)
+      if (!nextAuthor) {
+        const query = queryFromURL()
+        const nextSection = query ? 'search' : event.state?.section || 'latest'
+        setKeyword(query)
+        setSection(nextSection)
+        // The player under an author page is still mounted at its previous position.
+        if (!author || nextSection !== section || query !== keyword) {
+          const restorePlayer = query && query === keyword && event.state?.searchVideoID
+          setPreviewVideo(restorePlayer ? { id: event.state.searchVideoID } : null)
+        }
+      }
       setCommentVideo(null)
       setShareVideo(null)
       setDialog('')
     }
     window.addEventListener('popstate', navigate)
     return () => window.removeEventListener('popstate', navigate)
-  }, [keyword])
+  }, [author, section, keyword])
+
+  function goBack() {
+    if (author && !author.videoID && !window.history.state?.fromApp) changeSection('latest')
+    else if (author || section === 'search') window.history.back()
+    else changeSection(section)
+  }
 
   useEffect(() => {
-    if (section !== 'search' || !previewVideo || commentVideo || modalOpen) return
+    if ((!author && (section !== 'search' || !previewVideo)) || commentVideo || modalOpen) return
     function back(event) {
-      if (event.key === 'Escape' && !event.isComposing) window.history.back()
+      if (event.key === 'Escape' && !event.isComposing && !event.target.closest?.('.video-search')) goBack()
     }
     window.addEventListener('keydown', back)
     return () => window.removeEventListener('keydown', back)
-  }, [section, previewVideo, commentVideo, modalOpen])
+  }, [author, section, previewVideo, commentVideo, modalOpen])
 
   function openProfile() {
     if (session) changeSection('profile')
@@ -439,27 +479,43 @@ export default function App() {
   }, [canLoadFeed, visibleVideos.length, hasMore, pending, error, load])
 
   const visible = { ...source, videos: visibleVideos }
-  const refreshDisabled = historySection || profileSection
+  const refreshDisabled = author ? false : historySection || profileSection
     ? !session
     : (!searchSection && visible.pending) || ((likedSection || followSection) && !session)
   const sectionTitle = { latest: '最新视频', popularity: '热门视频', follow: '关注视频', liked: '我的点赞', history: '观看记录', profile: '个人主页', search: '搜索结果' }[section]
+  const previewing = author ? author.videoID : previewVideo
+  const pageTitle = author ? '作者主页' : sectionTitle
+  const backLabel = author && !previewing ? '返回上一页' : '返回' + pageTitle
+  const refreshLabel = author || profileSection ? '刷新' + pageTitle : '刷新列表'
   const feedProps = {
     audio, onVolume: changeVolume, onMute: () => setAudio((current) => ({ ...current, muted: !current.muted })),
     modalOpen, getLike, onLike: like, onShare: openShare, shareVideoID: shareVideo?.id, onComments: openComments,
-    getFollow, onFollow: followAuthor, getComments, commentsVideoID: commentVideo?.id, onActiveVideo: syncComments,
+    getFollow, onFollow: followAuthor, onAuthor: openAuthor, getComments, commentsVideoID: commentVideo?.id, onActiveVideo: syncComments,
     watchAccountID: session?.account_id, onWatch: recordWatch,
   }
+  const baseFeedProps = author ? { ...feedProps, modalOpen: true, onActiveVideo: null } : feedProps
+  const comments = commentVideo && <>
+    <div className="comments-scrim" aria-hidden="true" onClick={closeComments} />
+    <Comments key={commentVideo.id} video={commentVideo} session={session} onClose={closeComments} onAuthor={openAuthor}
+      commentCount={getComments(commentVideo).commentCount} onCountChange={syncCommentCount}
+      onSignIn={() => setDialog('account')} onSessionExpired={handleSessionExpired} />
+  </>
+  const profileProps = {
+    session, revision: profileRevision, deletedVideoIDs, feedProps, onRetry: refreshProfile, onPublish: publish,
+    onSignIn: () => setDialog('account'), onManage: () => setDialog('account'), onSessionExpired: handleSessionExpired,
+  }
+  const currentSection = author ? '' : section
   const feedNav = (compact = false) => <>
-    <button className={'nav-item ' + (section === 'latest' ? 'selected' : '')} onClick={() => changeSection('latest')}
-      aria-label="最新视频" aria-current={section === 'latest' ? 'page' : undefined}><Compass size={22} /><span>{compact ? '最新' : '最新视频'}</span></button>
-    <button className={'nav-item ' + (popularSection ? 'selected' : '')} onClick={() => changeSection('popularity')}
-      aria-label="热门视频" aria-current={popularSection ? 'page' : undefined}><Flame size={22} /><span>{compact ? '热门' : '热门视频'}</span></button>
-    <button className={'nav-item ' + (followSection ? 'selected' : '')} onClick={() => changeSection('follow')}
-      aria-label="关注视频" aria-current={followSection ? 'page' : undefined}><UsersRound size={22} /><span>{compact ? '关注' : '关注视频'}</span></button>
-    <button className={'nav-item ' + (likedSection ? 'selected' : '')} onClick={() => changeSection('liked')}
-      aria-label="我的点赞" aria-current={likedSection ? 'page' : undefined}><Heart size={22} /><span>{compact ? '点赞' : '我的点赞'}</span></button>
-    <button className={'nav-item ' + (historySection ? 'selected' : '')} onClick={() => changeSection('history')}
-      aria-label="观看记录" aria-current={historySection ? 'page' : undefined}><History size={22} /><span>{compact ? '记录' : '观看记录'}</span></button>
+    <button className={'nav-item ' + (currentSection === 'latest' ? 'selected' : '')} onClick={() => changeSection('latest')}
+      aria-label="最新视频" aria-current={currentSection === 'latest' ? 'page' : undefined}><Compass size={22} /><span>{compact ? '最新' : '最新视频'}</span></button>
+    <button className={'nav-item ' + (currentSection === 'popularity' ? 'selected' : '')} onClick={() => changeSection('popularity')}
+      aria-label="热门视频" aria-current={currentSection === 'popularity' ? 'page' : undefined}><Flame size={22} /><span>{compact ? '热门' : '热门视频'}</span></button>
+    <button className={'nav-item ' + (currentSection === 'follow' ? 'selected' : '')} onClick={() => changeSection('follow')}
+      aria-label="关注视频" aria-current={currentSection === 'follow' ? 'page' : undefined}><UsersRound size={22} /><span>{compact ? '关注' : '关注视频'}</span></button>
+    <button className={'nav-item ' + (currentSection === 'liked' ? 'selected' : '')} onClick={() => changeSection('liked')}
+      aria-label="我的点赞" aria-current={currentSection === 'liked' ? 'page' : undefined}><Heart size={22} /><span>{compact ? '点赞' : '我的点赞'}</span></button>
+    <button className={'nav-item ' + (currentSection === 'history' ? 'selected' : '')} onClick={() => changeSection('history')}
+      aria-label="观看记录" aria-current={currentSection === 'history' ? 'page' : undefined}><History size={22} /><span>{compact ? '记录' : '观看记录'}</span></button>
   </>
   const brand = <a className="brand" href="/" aria-label="影流首页">
     <span className="brand-mark"><Play size={18} fill="currentColor" aria-hidden="true" /></span>
@@ -479,9 +535,9 @@ export default function App() {
         <button className="nav-item appearance-nav" aria-label="外观设置" aria-haspopup="dialog" onClick={() => setDialog('appearance')}>
           <SunMoon size={22} /><span>外观</span>
         </button>
-        <button className={'profile-button' + (profileSection && session ? ' selected' : '')}
+        <button className={'profile-button' + (currentSection === 'profile' && session ? ' selected' : '')}
           aria-label={session ? '个人主页' : '登录账号'} title={session ? '个人主页' : undefined}
-          aria-current={profileSection && session ? 'page' : undefined}
+          aria-current={currentSection === 'profile' && session ? 'page' : undefined}
           aria-haspopup={session ? undefined : 'dialog'} onClick={openProfile}>
           <span className="avatar">{session ? Array.from(session.username || '用')[0] : <UserRound size={20} />}</span>
           <strong>{session?.username || '登录账号'}</strong>
@@ -492,13 +548,12 @@ export default function App() {
     <main className="main">
       <header className="feed-header">
         <div className="header-title">
-          {previewVideo ? <div className="history-back"><button className="icon-button" type="button" autoFocus
-            aria-label={`返回${sectionTitle}`} title={`返回${sectionTitle}`}
-            onClick={() => searchSection ? window.history.back() : changeSection(section)}><ArrowLeft size={20} /></button></div>
+          {author || previewing ? <div className="history-back"><button className="icon-button" type="button" autoFocus
+            aria-label={backLabel} title={backLabel} onClick={goBack}><ArrowLeft size={20} /></button></div>
             : <div className="mobile-brand">{brand}</div>}
-          <h1>{sectionTitle}</h1>
+          <h1>{pageTitle}</h1>
         </div>
-        <SearchBar key={session?.account_id} accountID={session?.account_id} keyword={keyword}
+        <SearchBar key={session?.account_id} accountID={session?.account_id} keyword={author ? '' : keyword}
           latest={latest.videos.filter((video) => !deletedVideoIDs.has(video.id))} onSearch={submitSearch} />
         <div className="header-actions">
           <button className="icon-button mobile-appearance" aria-label="外观设置" aria-haspopup="dialog" onClick={() => setDialog('appearance')}>
@@ -507,9 +562,10 @@ export default function App() {
           <button className="icon-button mobile-notification" aria-label={notificationLabel} aria-haspopup="dialog" onClick={openNotifications}>
             <Bell size={18} />{unreadBadge}
           </button>
-          {!previewVideo && <button className="icon-button header-refresh"
-            aria-label={profileSection ? '刷新个人主页' : '刷新列表'} title={profileSection ? '刷新个人主页' : '刷新列表'}
+          {!previewing && <button className="icon-button header-refresh"
+            aria-label={refreshLabel} title={refreshLabel}
             disabled={refreshDisabled} onClick={() => {
+              if (author) return refreshProfile()
               if (searchSection) {
                 setSearchRevision((value) => value + 1)
                 return
@@ -526,45 +582,43 @@ export default function App() {
             }}><RefreshCw size={18} /></button>}
         </div>
       </header>
-      {profileSection && !previewVideo ? <Profile key={session?.account_id} session={session}
-        revision={profileRevision} deletedVideoIDs={deletedVideoIDs}
-        onRetry={refreshProfile} onSignIn={() => setDialog('account')} onManage={() => setDialog('account')}
-        onPlay={setPreviewVideo} onPublish={publish} onSessionExpired={handleSessionExpired} />
-        : <div className={'watch-layout' + (commentVideo ? ' has-comments' : '')}>
-        {searchSection ? <SearchResults key={searchRevision + ':' + keyword} keyword={keyword} deletedVideoIDs={deletedVideoIDs}
-          onPlay={playSearchResult} previewVideo={previewVideo} feedProps={feedProps} />
-          : historySection && !previewVideo ? <WatchHistory key={session?.account_id} session={session}
-          flushHistory={flushHistory} revision={historyRevision} onRetry={refreshHistory}
-          onPlay={setPreviewVideo} deletedVideoIDs={deletedVideoIDs}
-          onSignIn={() => setDialog('account')} onDiscover={() => changeSection('latest')}
-          onSessionExpired={handleSessionExpired} />
-          : likedSection && !session ? <EmptyFeed icon={Heart} title="登录后查看点赞" action="登录" onAction={() => setDialog('account')} />
-          : followSection && !session ? <EmptyFeed icon={UsersRound} title="登录后查看关注视频" action="登录" onAction={() => setDialog('account')} />
-          : visible.videos.length > 0 ? <Feed key={section + ':' + feedVersion} {...visible} {...feedProps}
-            loadMore={() => likedSection ? loadFavorites() : load(false)} />
-          : visible.pending ? <div className="loading-feed" role="status" aria-label="正在加载视频"><div /></div>
-          : visible.error ? <EmptyFeed icon={WifiOff} title="视频加载失败" detail={visible.error} action="重试"
-            onAction={() => likedSection ? loadFavorites() : load(true)} />
-          : popularSection ? <EmptyFeed icon={Flame} title="暂时没有新的热门视频" action="看最新视频"
-            onAction={() => changeSection('latest')} />
-          : followSection ? <EmptyFeed icon={UsersRound} title="关注的人暂时没有新视频" action="看最新视频"
-            onAction={() => changeSection('latest')} />
-          : <EmptyFeed icon={likedSection ? Heart : Clapperboard}
-            title={likedSection ? '还没有点赞的视频' : '还没有视频'}
-            action={likedSection ? '去发现' : '发布视频'}
-            onAction={likedSection ? () => changeSection('latest') : publish} />}
-        {commentVideo && <>
-          <div className="comments-scrim" aria-hidden="true" onClick={closeComments} />
-          <Comments key={commentVideo.id} video={commentVideo} session={session} onClose={closeComments}
-            commentCount={getComments(commentVideo).commentCount} onCountChange={syncCommentCount}
-            onSignIn={() => setDialog('account')} onSessionExpired={handleSessionExpired} />
-        </>}
-      </div>}
+      <div className="page-stack">
+        <div className="page-base" inert={author ? '' : undefined}>
+          {profileSection && !previewVideo ? <Profile key={session?.account_id} {...profileProps} onPlay={setPreviewVideo} />
+            : <div className={'watch-layout' + (!author && commentVideo ? ' has-comments' : '')}>
+              {searchSection ? <SearchResults key={searchRevision + ':' + keyword} keyword={keyword} deletedVideoIDs={deletedVideoIDs}
+                onPlay={playSearchResult} previewVideo={previewVideo} feedProps={baseFeedProps} />
+                : historySection && !previewVideo ? <WatchHistory key={session?.account_id} session={session}
+                flushHistory={flushHistory} revision={historyRevision} onRetry={refreshHistory}
+                onPlay={setPreviewVideo} onAuthor={openAuthor} deletedVideoIDs={deletedVideoIDs}
+                onSignIn={() => setDialog('account')} onDiscover={() => changeSection('latest')}
+                onSessionExpired={handleSessionExpired} />
+                : likedSection && !session ? <EmptyFeed icon={Heart} title="登录后查看点赞" action="登录" onAction={() => setDialog('account')} />
+                : followSection && !session ? <EmptyFeed icon={UsersRound} title="登录后查看关注视频" action="登录" onAction={() => setDialog('account')} />
+                : visible.videos.length > 0 ? <Feed key={section + ':' + feedVersion} {...visible} {...baseFeedProps}
+                  loadMore={() => likedSection ? loadFavorites() : load(false)} />
+                : visible.pending ? <div className="loading-feed" role="status" aria-label="正在加载视频"><div /></div>
+                : visible.error ? <EmptyFeed icon={WifiOff} title="视频加载失败" detail={visible.error} action="重试"
+                  onAction={() => likedSection ? loadFavorites() : load(true)} />
+                : popularSection ? <EmptyFeed icon={Flame} title="暂时没有新的热门视频" action="看最新视频"
+                  onAction={() => changeSection('latest')} />
+                : followSection ? <EmptyFeed icon={UsersRound} title="关注的人暂时没有新视频" action="看最新视频"
+                  onAction={() => changeSection('latest')} />
+                : <EmptyFeed icon={likedSection ? Heart : Clapperboard}
+                  title={likedSection ? '还没有点赞的视频' : '还没有视频'}
+                  action={likedSection ? '去发现' : '发布视频'}
+                  onAction={likedSection ? () => changeSection('latest') : publish} />}
+              {!author && comments}
+            </div>}
+        </div>
+        {author && <Profile key={author.id} {...profileProps} authorID={author.id} videoID={author.videoID}
+          onPlay={playAuthorWork}>{comments}</Profile>}
+      </div>
       <nav className="mobile-nav" aria-label="移动端导航">
         {feedNav(true)}
         <button className="nav-item mobile-create" onClick={publish}><span className="create-mark"><Plus size={22} /></span><span>发布</span></button>
-        <button className={'nav-item' + (profileSection && session ? ' selected' : '')}
-          aria-current={profileSection && session ? 'page' : undefined} onClick={openProfile}>
+        <button className={'nav-item' + (currentSection === 'profile' && session ? ' selected' : '')}
+          aria-current={currentSection === 'profile' && session ? 'page' : undefined} onClick={openProfile}>
           <UserRound size={21} /><span>{session ? '我' : '登录'}</span>
         </button>
       </nav>
@@ -572,7 +626,7 @@ export default function App() {
     {notice && <div className="toast" role="status">{notice}</div>}
     {shareVideo && <ShareDialog video={shareVideo} anchor={shareTrigger.current}
       canDelete={!!session && shareVideo.authorID === session.account_id}
-      onShare={share} onDelete={removeVideo} close={() => setShareVideo(null)} />}
+      onAuthor={openAuthor} onShare={share} onDelete={removeVideo} close={() => setShareVideo(null)} />}
     {dialog === 'appearance' && <AppearanceDialog value={appearance} onChange={updateAppearance} close={() => setDialog('')} />}
     {dialog === 'account' && <AccountDialog session={session} onSession={updateSession}
       onRefresh={refreshSession} onLogout={logout} close={() => setDialog('')} />}

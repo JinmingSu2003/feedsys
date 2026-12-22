@@ -57,16 +57,21 @@ func (vr *VideoRepository) SetSummaryIfEmpty(ctx context.Context, id uint, summa
 		UpdateColumn("ai_summary", summary).Error
 }
 
-func (vr *VideoRepository) ListByAuthorID(ctx context.Context, authorID int64) ([]Video, error) {
-	var videos []Video
-	if err := vr.db.WithContext(ctx).
-		Where("author_id = ?", authorID).
-		Order("create_time desc").
-		Limit(200).
-		Find(&videos).Error; err != nil {
-		return nil, err
+type AuthorWorks struct {
+	Videos     []Video `gorm:"-" json:"videos"`
+	VideoCount int64   `json:"video_count"`
+	TotalLikes uint64  `json:"total_likes"`
+}
+
+func (vr *VideoRepository) ListByAuthorID(ctx context.Context, authorID uint) (AuthorWorks, error) {
+	var works AuthorWorks
+	query := vr.db.WithContext(ctx).Model(&Video{}).Where("author_id = ?", authorID).Session(&gorm.Session{})
+	// Profile totals include older videos outside the displayed list.
+	if err := query.Select("COUNT(*) AS video_count, COALESCE(SUM(like_counts), 0) AS total_likes").Scan(&works).Error; err != nil {
+		return AuthorWorks{}, err
 	}
-	return videos, nil
+	err := query.Order("create_time desc, id desc").Limit(200).Find(&works.Videos).Error
+	return works, err
 }
 
 func (vr *VideoRepository) GetByID(ctx context.Context, id uint) (*Video, error) {
