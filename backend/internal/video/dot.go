@@ -21,9 +21,16 @@ type GetDetailRequest struct {
 	ID uint `json:"id"`
 }
 
+const (
+	EventPublish  = "video_publish"
+	EventDelete   = "video_delete"
+	OutboxPending = "pending"
+)
+
 type OutboxMsg struct {
 	ID         uint      `gorm:"primaryKey"`
 	VideoID    uint      `gorm:"index"`
+	AuthorID   uint      `gorm:"not null;default:0"`
 	EventType  string    `gorm:"type:varchar(50)"`
 	CreateTime time.Time `gorm:"autoCreateTime"`
 	Status     string    `gorm:"type:varchar(50);index"`

@@ -8,6 +8,8 @@ import { AccountDialog, AppearanceDialog, NotificationDialog, PublishDialog, Sha
 import { EmptyFeed, Feed } from './Feed'
 import { WatchHistory } from './History'
 import { Profile } from './Profile'
+import { SearchBar } from './SearchBar'
+import { SearchResults } from './SearchResults'
 import { useFollowing } from './useFollowing'
 import { useSessionRefresh } from './useSessionRefresh'
 import { useVideoFeed } from './useVideoFeed'
@@ -15,6 +17,10 @@ import { useWatchHistory } from './useWatchHistory'
 
 const storageKey = 'video-feed-test-session'
 const appearanceKey = 'video-feed-appearance'
+
+function queryFromURL() {
+  return new URLSearchParams(window.location.search).get('q')?.trim() || ''
+}
 
 function savedSession() {
   try {
@@ -26,7 +32,9 @@ function savedSession() {
 }
 
 export default function App() {
-  const [section, setSection] = useState('latest')
+  const [keyword, setKeyword] = useState(queryFromURL)
+  const [section, setSection] = useState(keyword ? 'search' : 'latest')
+  const [searchRevision, setSearchRevision] = useState(0)
   const [session, setSession] = useState(savedSession)
   const [appearance, setAppearance] = useState(() => document.documentElement.dataset.theme || 'dark')
   const [dialog, setDialog] = useState('')
@@ -339,11 +347,59 @@ export default function App() {
   }
 
   function changeSection(next) {
+    if (section === 'search' && next !== 'search') {
+      const url = new URL(window.location.href)
+      url.searchParams.delete('q')
+      window.history.pushState({ section: next }, '', url)
+      setKeyword('')
+    }
     if (section === 'history' && next !== 'history') flushHistory()
     if (next !== section || previewVideo) setCommentVideo(null)
     setPreviewVideo(null)
     setSection(next)
   }
+
+  function submitSearch(query) {
+    const url = new URL(window.location.href)
+    url.searchParams.set('q', query)
+    if (section !== 'search') window.history.replaceState({ section }, '')
+    if (query !== keyword) window.history.pushState({}, '', url)
+    else if (previewVideo) window.history.replaceState({}, '', url)
+    setKeyword(query)
+    setSearchRevision((value) => value + 1)
+    setCommentVideo(null)
+    changeSection('search')
+  }
+
+  function playSearchResult(video) {
+    window.history.pushState({ searchVideoID: video.id }, '')
+    setPreviewVideo(video)
+  }
+
+  useEffect(() => {
+    function navigate(event) {
+      const query = queryFromURL()
+      setKeyword(query)
+      setSection(query ? 'search' : event.state?.section || 'latest')
+      // Only restore the player while the matching result list is still mounted.
+      const restorePlayer = query && query === keyword && event.state?.searchVideoID
+      setPreviewVideo(restorePlayer ? { id: event.state.searchVideoID } : null)
+      setCommentVideo(null)
+      setShareVideo(null)
+      setDialog('')
+    }
+    window.addEventListener('popstate', navigate)
+    return () => window.removeEventListener('popstate', navigate)
+  }, [keyword])
+
+  useEffect(() => {
+    if (section !== 'search' || !previewVideo || commentVideo || modalOpen) return
+    function back(event) {
+      if (event.key === 'Escape' && !event.isComposing) window.history.back()
+    }
+    window.addEventListener('keydown', back)
+    return () => window.removeEventListener('keydown', back)
+  }, [section, previewVideo, commentVideo, modalOpen])
 
   function openProfile() {
     if (session) changeSection('profile')
@@ -367,6 +423,7 @@ export default function App() {
   const profileSection = section === 'profile'
   const followSection = section === 'follow'
   const popularSection = section === 'popularity'
+  const searchSection = section === 'search'
   const feedSource = popularSection ? popularVideos : followSection ? followingVideos : latest
   const preview = useMemo(() => previewVideo && { videos: [previewVideo] }, [previewVideo])
   const source = preview || (likedSection ? favorites : feedSource)
@@ -384,8 +441,14 @@ export default function App() {
   const visible = { ...source, videos: visibleVideos }
   const refreshDisabled = historySection || profileSection
     ? !session
-    : visible.pending || ((likedSection || followSection) && !session)
-  const sectionTitle = { latest: '最新视频', popularity: '热门视频', follow: '关注视频', liked: '我的点赞', history: '观看记录', profile: '个人主页' }[section]
+    : (!searchSection && visible.pending) || ((likedSection || followSection) && !session)
+  const sectionTitle = { latest: '最新视频', popularity: '热门视频', follow: '关注视频', liked: '我的点赞', history: '观看记录', profile: '个人主页', search: '搜索结果' }[section]
+  const feedProps = {
+    audio, onVolume: changeVolume, onMute: () => setAudio((current) => ({ ...current, muted: !current.muted })),
+    modalOpen, getLike, onLike: like, onShare: openShare, shareVideoID: shareVideo?.id, onComments: openComments,
+    getFollow, onFollow: followAuthor, getComments, commentsVideoID: commentVideo?.id, onActiveVideo: syncComments,
+    watchAccountID: session?.account_id, onWatch: recordWatch,
+  }
   const feedNav = (compact = false) => <>
     <button className={'nav-item ' + (section === 'latest' ? 'selected' : '')} onClick={() => changeSection('latest')}
       aria-label="最新视频" aria-current={section === 'latest' ? 'page' : undefined}><Compass size={22} /><span>{compact ? '最新' : '最新视频'}</span></button>
@@ -428,10 +491,15 @@ export default function App() {
     </aside>
     <main className="main">
       <header className="feed-header">
-        {previewVideo ? <div className="history-back"><button className="icon-button" type="button" autoFocus
-          aria-label={`返回${sectionTitle}`} title={`返回${sectionTitle}`} onClick={() => changeSection(section)}><ArrowLeft size={20} /></button></div>
-          : <div className="mobile-brand">{brand}</div>}
-        <h1>{sectionTitle}</h1>
+        <div className="header-title">
+          {previewVideo ? <div className="history-back"><button className="icon-button" type="button" autoFocus
+            aria-label={`返回${sectionTitle}`} title={`返回${sectionTitle}`}
+            onClick={() => searchSection ? window.history.back() : changeSection(section)}><ArrowLeft size={20} /></button></div>
+            : <div className="mobile-brand">{brand}</div>}
+          <h1>{sectionTitle}</h1>
+        </div>
+        <SearchBar key={session?.account_id} accountID={session?.account_id} keyword={keyword}
+          latest={latest.videos.filter((video) => !deletedVideoIDs.has(video.id))} onSearch={submitSearch} />
         <div className="header-actions">
           <button className="icon-button mobile-appearance" aria-label="外观设置" aria-haspopup="dialog" onClick={() => setDialog('appearance')}>
             <SunMoon size={18} />
@@ -442,6 +510,10 @@ export default function App() {
           {!previewVideo && <button className="icon-button header-refresh"
             aria-label={profileSection ? '刷新个人主页' : '刷新列表'} title={profileSection ? '刷新个人主页' : '刷新列表'}
             disabled={refreshDisabled} onClick={() => {
+              if (searchSection) {
+                setSearchRevision((value) => value + 1)
+                return
+              }
               if (profileSection) {
                 refreshProfile()
                 return
@@ -459,21 +531,17 @@ export default function App() {
         onRetry={refreshProfile} onSignIn={() => setDialog('account')} onManage={() => setDialog('account')}
         onPlay={setPreviewVideo} onPublish={publish} onSessionExpired={handleSessionExpired} />
         : <div className={'watch-layout' + (commentVideo ? ' has-comments' : '')}>
-        {historySection && !previewVideo ? <WatchHistory key={session?.account_id} session={session}
+        {searchSection ? <SearchResults key={searchRevision + ':' + keyword} keyword={keyword} deletedVideoIDs={deletedVideoIDs}
+          onPlay={playSearchResult} previewVideo={previewVideo} feedProps={feedProps} />
+          : historySection && !previewVideo ? <WatchHistory key={session?.account_id} session={session}
           flushHistory={flushHistory} revision={historyRevision} onRetry={refreshHistory}
           onPlay={setPreviewVideo} deletedVideoIDs={deletedVideoIDs}
           onSignIn={() => setDialog('account')} onDiscover={() => changeSection('latest')}
           onSessionExpired={handleSessionExpired} />
           : likedSection && !session ? <EmptyFeed icon={Heart} title="登录后查看点赞" action="登录" onAction={() => setDialog('account')} />
           : followSection && !session ? <EmptyFeed icon={UsersRound} title="登录后查看关注视频" action="登录" onAction={() => setDialog('account')} />
-          : visible.videos.length > 0 ? <Feed key={section + ':' + feedVersion} {...visible}
-            loadMore={() => likedSection ? loadFavorites() : load(false)}
-            audio={audio} onVolume={changeVolume} onMute={() => setAudio((current) => ({ ...current, muted: !current.muted }))}
-            modalOpen={modalOpen}
-            getLike={getLike} onLike={like} onShare={openShare} shareVideoID={shareVideo?.id} onComments={openComments}
-            getFollow={getFollow} onFollow={followAuthor}
-            getComments={getComments} commentsVideoID={commentVideo?.id} onActiveVideo={syncComments}
-            watchAccountID={session?.account_id} onWatch={recordWatch} />
+          : visible.videos.length > 0 ? <Feed key={section + ':' + feedVersion} {...visible} {...feedProps}
+            loadMore={() => likedSection ? loadFavorites() : load(false)} />
           : visible.pending ? <div className="loading-feed" role="status" aria-label="正在加载视频"><div /></div>
           : visible.error ? <EmptyFeed icon={WifiOff} title="视频加载失败" detail={visible.error} action="重试"
             onAction={() => likedSection ? loadFavorites() : load(true)} />

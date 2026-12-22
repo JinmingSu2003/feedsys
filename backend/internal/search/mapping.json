@@ -1,0 +1,39 @@
+{
+  "settings": {
+    "number_of_shards": 1,
+    "number_of_replicas": 0
+  },
+  "mappings": {
+    "dynamic": "strict",
+    "properties": {
+      "id": {
+        "type": "long"
+      },
+      "title": {
+        "type": "text",
+        "analyzer": "cjk"
+      },
+      "description": {
+        "type": "text",
+        "analyzer": "cjk"
+      },
+      "aisummary": {
+        "type": "text",
+        "analyzer": "cjk"
+      },
+      "username": {
+        "type": "text",
+        "analyzer": "cjk",
+        "fields": {
+          "keyword": {
+            "type": "keyword"
+          }
+        }
+      },
+      "create_time": {
+        "type": "date",
+        "format": "strict_date_optional_time||epoch_millis"
+      }
+    }
+  }
+}

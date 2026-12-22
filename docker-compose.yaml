@@ -1,4 +1,27 @@
 services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.6.0
+    restart: always
+    environment:
+      discovery.type: single-node
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD:-123456}
+    mem_limit: 1g
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - es_search_data:/usr/share/elasticsearch/data
+      - es_search_config:/usr/share/elasticsearch/config
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          curl --silent --show-error --cacert /usr/share/elasticsearch/config/certs/http_ca.crt
+          --output /dev/null --write-out '%{http_code}' https://localhost:9200/
+          | grep -qx 401
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
   mysql:
     image: mysql:8.0
     restart: always
@@ -54,3 +77,5 @@ volumes:
   mysql_data:
   redis_data:
   rabbitmq_data:
+  es_search_data:
+  es_search_config:

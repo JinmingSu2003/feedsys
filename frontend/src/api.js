@@ -62,6 +62,23 @@ export function deleteVideo(id, token) {
   return request('/video/delete', { body: { id }, token })
 }
 
+export async function searchVideos(keyword, { cursor, limit = 20, signal } = {}) {
+  const params = new URLSearchParams({ keyword: keyword.trim(), limit })
+  if (cursor) params.set('cursor', JSON.stringify(cursor))
+  const page = await request('/video/search?' + params, { method: 'GET', signal })
+  if (!Array.isArray(page?.videos) || typeof page.has_more !== 'boolean') {
+    throw new Error('搜索结果加载失败，请重试。')
+  }
+  const next = page.next_cursor
+  // Keep the cursor ID as a string, including IDs larger than Number.MAX_SAFE_INTEGER.
+  if (page.has_more && (!Number.isFinite(next?.score) || next.score < 0 ||
+      !Number.isSafeInteger(next.create_time) || typeof next.id !== 'string' || !/^[1-9]\d*$/.test(next.id) ||
+      (cursor && cursor.score === next.score && cursor.create_time === next.create_time && cursor.id === next.id))) {
+    throw new Error('搜索结果翻页失败，请刷新后重试。')
+  }
+  return { videos: page.videos.map(normalizeVideo), cursor: page.has_more ? next : null }
+}
+
 export function addWatchHistory(watches, token, signal, keepalive) {
   return request('/history/add', { body: { watches }, token, signal, keepalive })
 }

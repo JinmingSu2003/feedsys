@@ -3,8 +3,10 @@ package video
 import (
 	"context"
 	"errors"
+	apierror "feedsys/internal/errors"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type VideoRepository struct {
@@ -15,25 +17,44 @@ func NewVideoRepository(db *gorm.DB) *VideoRepository {
 	return &VideoRepository{db: db}
 }
 
-func (vr *VideoRepository) CreateVideo(ctx context.Context, video *Video) error {
-	if err := vr.db.WithContext(ctx).Create(video).Error; err != nil {
-		return err
-	}
-	return nil
+func (vr *VideoRepository) CreateVideo(ctx context.Context, v *Video) error {
+	return vr.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(v).Error; err != nil {
+			return err
+		}
+		return tx.Create(&OutboxMsg{
+			VideoID: v.ID, AuthorID: v.AuthorID, EventType: EventPublish,
+			Status: OutboxPending, CreateTime: v.CreateTime,
+		}).Error
+	})
 }
 
-func (vr *VideoRepository) CreateMsg(ctx context.Context, Msg *OutboxMsg) error {
-	if err := vr.db.WithContext(ctx).Create(Msg).Error; err != nil {
-		return err
-	}
-	return nil
+func (vr *VideoRepository) DeleteVideo(ctx context.Context, id, authorID uint) error {
+	return vr.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var v Video
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Select("id", "author_id").First(&v, id).Error; err != nil {
+			return err
+		}
+		if v.AuthorID != authorID {
+			return apierror.ErrDeleteVideo
+		}
+		if err := tx.Delete(&v).Error; err != nil {
+			return err
+		}
+		// 让 GORM 写入删除时间，不能复用视频的发布时间。
+		return tx.Create(&OutboxMsg{
+			VideoID: v.ID, AuthorID: v.AuthorID, EventType: EventDelete,
+			Status: OutboxPending,
+		}).Error
+	})
 }
 
-func (vr *VideoRepository) DeleteVideo(ctx context.Context, id uint) error {
-	if err := vr.db.WithContext(ctx).Delete(&Video{}, id).Error; err != nil {
-		return err
-	}
-	return nil
+// 消息重投或摘要计算期间视频被删除时，不覆盖现有摘要，也不重新创建视频。
+func (vr *VideoRepository) SetSummaryIfEmpty(ctx context.Context, id uint, summary string) error {
+	return vr.db.WithContext(ctx).Model(&Video{}).
+		Where("id = ? AND (ai_summary IS NULL OR ai_summary = '')", id).
+		UpdateColumn("ai_summary", summary).Error
 }
 
 func (vr *VideoRepository) ListByAuthorID(ctx context.Context, authorID int64) ([]Video, error) {

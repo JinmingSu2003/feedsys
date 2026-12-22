@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"time"
 
 	agentpb "feedsys/agent/rpc"
 	"feedsys/internal/account"
@@ -17,8 +18,10 @@ import (
 	"feedsys/internal/feed"
 	"feedsys/internal/follow"
 	"feedsys/internal/history"
+	"feedsys/internal/infra/elasticsearch"
 	"feedsys/internal/infra/mq"
 	rediscache "feedsys/internal/infra/redis"
+	"feedsys/internal/search"
 	"feedsys/internal/video"
 	"feedsys/internal/worker"
 
@@ -90,9 +93,22 @@ func Run(initDB bool) error {
 	if err := worker.GetNotification(ctx, db, broker, ssehub); err != nil {
 		return err
 	}
-	Publisher := worker.NewPublisher(db, timelineMQ, mq.TimelineQueue, redisClient, broker, feedPolicy)
-	Publisher.StartMQ()
-	Publisher.StartConsumerMQ()
+	var searchService *search.SearchService
+	es, err := elasticsearch.Open()
+	if err == nil {
+		defer es.Close(ctx)
+		searchService = search.NewSearchService(es, feed.NewFeedService(feed.NewFeedRepository(db), redisClient))
+		indexCtx, cancelIndex := context.WithTimeout(ctx, 10*time.Second)
+		err = searchService.Ensure_Index(indexCtx)
+		cancelIndex()
+	}
+	if err != nil {
+		log.Printf("视频搜索未启用: %v", err)
+		searchService = nil
+	}
+	videoWorker := worker.NewVideoWorker(db, timelineMQ, broker, redisClient, feedPolicy, popularity, searchService)
+	videoWorker.StartVideoConsumerWorker(ctx)
+	videoWorker.StartVideoWorker(ctx)
 
 	commentChannel, _ := broker.NewChannel()
 	commentRepo := comment.NewCommentRepository(db, redisClient)
@@ -145,6 +161,7 @@ func Run(initDB bool) error {
 	r := gin.Default()
 	api.RegisterAccountRoutes(r, db, redisClient)
 	api.RegisterVideoRoutes(r, db, redisClient, likeMQ)
+	api.RegisterSearchRoutes(r, searchService)
 	api.RegisterFeedRoutes(r, db, redisClient, feedPolicy)
 	api.RegisterFollowRoutes(r, db, redisClient)
 	api.RegisterHistoryRoutes(r, db, redisClient)

@@ -26,7 +26,7 @@ FeedSys 是一个短视频平台：游客浏览最新与热门视频，登录用
 ```bash
 git clone https://github.com/JinmingSu2003/feedsys.git
 cd feedsys
-docker compose up -d --wait   # MySQL 3307 / Redis 6379 / RabbitMQ 5672
+docker compose up -d --wait   # MySQL 3307 / Redis 6379 / RabbitMQ 5672 / Elasticsearch 9200
 ```
 
 ### 2. 建表并运行
@@ -35,6 +35,10 @@ docker compose up -d --wait   # MySQL 3307 / Redis 6379 / RabbitMQ 5672
 cd backend
 go run ./cmd -init-db   # 首次运行建表后自动启动；之后用 go run ./cmd
 ```
+
+从旧版 Outbox 升级时，先停掉旧版 Go 服务，再用 `-init-db` 启动一次，为 `outbox_msgs` 增加 `author_id`。旧版发布事件仍可消费。不要让旧消费者和新版同时消费视频队列，旧消费者无法识别删除事件。
+
+发布和删除会在同一个 MySQL 事务中更新视频和写入事件。VideoWorker 收到 RabbitMQ 的投递确认后清理事件，再由消费者异步更新最新流、热门流、关注流和已启用的搜索索引。摘要生成器是可选的，未接入时保留已有摘要。
 
 打开 [http://localhost:9090](http://localhost:9090)，注册登录后点 “Publish Video” 上传第一个视频。上传本地 MP4 需要 `ffmpeg` / `ffprobe` 在 PATH 中，也可以直接填视频 URL。
 
@@ -47,6 +51,21 @@ curl -fsS http://localhost:9090/feed/latest \
 ```
 
 空库返回 `{"video_list":[],"next_time":0,"has_more":false}`。停止服务：`Ctrl+C` 后执行 `docker compose stop`。
+
+### 启用视频搜索
+
+在仓库根目录运行以下命令，用本地 Compose 的证书和密码启动 Go 服务。首次建表时在最后一行追加 `-init-db`。
+
+```bash
+mkdir -p backend/.run
+docker compose cp elasticsearch:/usr/share/elasticsearch/config/certs/http_ca.crt backend/.run/http_ca.crt
+cd backend
+ELASTIC_PASSWORD="${ELASTIC_PASSWORD:-123456}" go run ./cmd
+```
+
+顶部搜索框支持视频标题、描述、AI 摘要和作者名。登录前也可以搜索。按 `/` 聚焦，方向键选建议，回车搜索。可用 `/?q=关键词` 直接打开结果页。
+
+服务启动时检查或创建 `videos` 索引，VideoWorker 异步同步视频的发布与删除。启动时不会回填历史视频。如果未设置 `ELASTIC_PASSWORD` 或连接失败，搜索接口返回 503，其他功能可以继续使用。修复配置后需重启 Go 服务。
 
 ### 可选：AI 评论助手
 
@@ -82,7 +101,7 @@ npm run build   # 产物写入 backend/web/react/，随 Go 一起打包
 
 ## 常见问题
 
-- **连不上依赖**：`docker compose ps` 确认三个服务 `healthy`，并检查本机 `3307` 端口是否被占用。
+- **连不上依赖**：`docker compose ps` 确认相关服务 `healthy`，并检查本机 `3307` 端口是否被占用。
 - **上传本地视频失败**：确认 `ffmpeg` / `ffprobe` 在 PATH 中，或改用视频 URL。
 - **`@ai` 没回复**：Go 服务连不到 `127.0.0.1:50051` 的 Python 助手。
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   Check, ChevronDown, ChevronUp, Film, Heart, LoaderCircle, MessageCircle, Pause, Play, Plus, RefreshCw, Share2, VideoOff, Volume2, VolumeX,
 } from 'lucide-react'
@@ -227,13 +227,17 @@ function VideoCard({ video, near, selected, active, audio, onVolume, onMute, lik
   </div>
 }
 
-export function Feed({ videos, pending, hasMore, error, loadMore, audio, onVolume, onMute, modalOpen, getLike, getComments,
+export function Feed({ videos, initialIndex = 0, pending, hasMore, error, loadMore, audio, onVolume, onMute, modalOpen, getLike, getComments,
   onLike, getFollow, onFollow, onShare, shareVideoID, onComments, commentsVideoID, onActiveVideo, watchAccountID, onWatch }) {
   const scroll = useRef(null)
-  const [index, setIndex] = useState(0)
+  const [index, setIndex] = useState(initialIndex)
   const [pageVisible, setPageVisible] = useState(() => !document.hidden)
   const activeIndex = Math.min(index, Math.max(0, videos.length - 1))
   const activeVideo = videos[activeIndex]
+
+  useLayoutEffect(() => {
+    if (initialIndex > 0) scroll.current.scrollTop = initialIndex * scroll.current.clientHeight
+  }, [initialIndex])
 
   useEffect(() => {
     if (activeVideo) onActiveVideo(activeVideo)

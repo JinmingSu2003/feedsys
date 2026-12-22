@@ -40,71 +40,15 @@ func (vr *VideoService) Publish(ctx context.Context, video *Video) error {
 		return apierror.InvalidArgument("视频封面地址不能为空。")
 	}
 
-	err := vr.repo.db.WithContext(ctx).Transaction(
-		func(tx *gorm.DB) error {
-			if err := tx.Create(video).Error; err != nil {
-				return err
-			}
-			msg := OutboxMsg{
-				VideoID:    video.ID,
-				EventType:  "video_published",
-				Status:     "pending",
-				CreateTime: video.CreateTime,
-			}
-			if err := tx.Create(&msg).Error; err != nil {
-				return err
-			}
-			return nil
-		})
-	// if err != nil {
-	// 	return err
-	// }
-
-	// if vr.cache != nil {
-	// 	cacheCtx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-	// 	defer cancel()
-
-	// 	if err := vr.cache.ZAdd(
-	// 		cacheCtx,
-	// 		vr.cache.Key("feed:global_timeline"),
-	// 		redis.Z{
-	// 			Member: strconv.FormatUint(uint64(video.ID), 10),
-	// 			Score:  float64(video.CreateTime.UnixMilli()),
-	// 		},
-	// 	); err != nil {
-	// 		log.Printf("failed to update global timeline for video %d: %v", video.ID, err)
-	// 	}
-	// }
-
-	// return nil
-	return err
+	return vr.repo.CreateVideo(ctx, video)
 }
 
 func (vs *VideoService) Delete(ctx context.Context, id uint, authorID uint) error {
-	video, err := vs.repo.GetByID(ctx, id)
+	err := vs.repo.DeleteVideo(ctx, id, authorID)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return apierror.ErrVideoNotFound
 	}
-	if err != nil {
-		return err
-	}
-	if video == nil {
-		return apierror.ErrVideoNotFound
-	}
-	if video.AuthorID != authorID {
-		return apierror.ErrDeleteVideo
-	}
-	if err := vs.repo.DeleteVideo(ctx, id); err != nil {
-		return err
-	}
-	if vs.cache != nil {
-		cacheKey := vs.cache.Key("video:entity:%d", id)
-		err := vs.cache.Del(context.Background(), cacheKey)
-		if err != nil {
-			return err
-		}
-	}
-	return nil
+	return err
 }
 
 func (vs *VideoService) ListByAuthorID(ctx context.Context, authorID uint) ([]Video, error) {

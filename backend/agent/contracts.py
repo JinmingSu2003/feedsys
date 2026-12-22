@@ -16,7 +16,8 @@ class ChatRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     user_id: GoID
     message: str
-    video_id: GoID | None = None
+    video_id: GoID | None
+    # video_summary:str|None
 
 
 class VideoSummary(BaseModel):
