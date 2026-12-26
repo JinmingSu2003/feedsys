@@ -2,9 +2,11 @@ import { md5 } from '../../backend/web/assets/md5.js'
 
 export const defaultCoverPath = '/ui-assets/cover.png'
 
+// 普通接口共用的请求入口。默认发送 POST，调用方可传 token 做认证、传 signal 取消请求。
 export async function request(path, { body, token, method = 'POST', signal, keepalive = false } = {}) {
   const headers = new Headers({ Accept: 'application/json' })
   if (token) headers.set('Authorization', 'Bearer ' + token)
+  // 上传分片用 FormData，浏览器会自动补齐分隔符。其他请求体按 JSON 编码。
   const multipart = body instanceof FormData
   if (body !== undefined && !multipart) headers.set('Content-Type', 'application/json')
   const response = await fetch(path, {
@@ -15,6 +17,7 @@ export async function request(path, { body, token, method = 'POST', signal, keep
     keepalive,
   })
   const data = await response.json().catch(() => null)
+  // fetch 收到 401、500 等响应时仍会正常返回，这里统一抛错，调用方可用 error.status 判断。
   if (!response.ok) {
     const message = data?.error || data?.erro || data?.message
     const fallback = response.status === 401 ? '请重新登录。' : '操作失败，请稍后重试。'
@@ -187,6 +190,7 @@ export function mediaURL(value) {
   }
 }
 
+// 把不同接口的视频字段统一成组件使用的格式，例如 play_url → playURL、like_counts → count。
 export function normalizeVideo(video) {
   const playURL = mediaURL(video.play_url)
   let coverURL = mediaURL(video.cover_url)

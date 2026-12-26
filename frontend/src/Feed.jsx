@@ -24,6 +24,7 @@ export function EmptyFeed({ icon: Icon = Film, title, detail, action, onAction }
   </section>
 }
 
+// VideoCard 负责单条视频。进度等播放状态留在卡片内，点赞数等共享数据由父组件传入。
 function VideoCard({ video, near, selected, active, audio, onVolume, onMute, liked, count, commentCount = 0, pending, onLike,
   follow, onFollow, onAuthor, onShare, shareOpen, onComments, commentsOpen, watchAccountID, onWatch }) {
   const player = useRef(null)
@@ -44,6 +45,7 @@ function VideoCard({ video, near, selected, active, audio, onVolume, onMute, lik
     if (player.current) player.current.volume = volume / 100
   }, [near, volume, video.playURL])
 
+  // ref={player} 让这里能操作真实的 <video>。弹窗关闭时，保留用户之前手动暂停的选择。
   useEffect(() => {
     if (!selected) manuallyPaused.current = false
     const element = player.current
@@ -88,6 +90,7 @@ function VideoCard({ video, near, selected, active, audio, onVolume, onMute, lik
     burstTimer.current = window.setTimeout(() => setBurst(null), 720)
   }
 
+  // 第一次点击先等 245 毫秒，期间再次点击就取消播放切换，改为点赞。
   function tapVideo(event) {
     if (event.detail === 0) return toggle()
     if (tap.current) {
@@ -206,6 +209,7 @@ function VideoCard({ video, near, selected, active, audio, onVolume, onMute, lik
       </div>}
     </article>
     <div className="actions">
+      {/* 爱心按钮传入目标状态 !liked，双击画面则始终传 true。两处最终都调用 App 的 like。 */}
       <button className={'action-button ' + (liked ? 'is-liked' : '')}
         aria-label={liked ? '取消点赞' : '点赞'} aria-pressed={liked} aria-busy={pending}
         disabled={pending} tabIndex={active ? 0 : -1}
@@ -247,6 +251,7 @@ export function Feed({ videos, initialIndex = 0, pending, hasMore, error, loadMo
     if (activeVideo) onActiveVideo?.(activeVideo)
   }, [activeVideo, onActiveVideo])
 
+  // 卡片至少有 65% 进入滚动区域时，将它设为当前项。切换播放和加载下一页都依赖这个索引。
   useEffect(() => {
     const viewport = scroll.current
     const observer = new IntersectionObserver((entries) => {
@@ -260,6 +265,7 @@ export function Feed({ videos, initialIndex = 0, pending, hasMore, error, loadMo
     return () => observer.disconnect()
   }, [videos])
 
+  // 进入最后三条时提前请求下一页，避免用户滑到底才开始等待。
   useEffect(() => {
     if (!error && !pending && hasMore && activeIndex >= videos.length - 3) loadMore()
   }, [activeIndex, error, hasMore, loadMore, pending, videos.length])
@@ -295,6 +301,7 @@ export function Feed({ videos, initialIndex = 0, pending, hasMore, error, loadMo
 
   return <div className="stage">
     <div className="feed-scroll" ref={scroll} aria-label="竖滑视频流">
+      {/* map 为每条视频生成卡片。near 限制播放器只在当前及相邻卡片创建，active 控制自动播放。 */}
       {videos.map((video, position) => <div className="slide" data-index={position} key={video.id}>
         <VideoCard video={video} near={Math.abs(position - activeIndex) <= 1}
           selected={position === activeIndex}

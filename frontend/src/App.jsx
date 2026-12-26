@@ -37,6 +37,8 @@ function savedSession() {
 }
 
 export default function App() {
+  // section 决定主页面。点导航时 changeSection 调用 setSection，React 会用新值重新渲染。
+  // 首次打开时还要读网址，?q=... 进入搜索，?author=... 在主页面上方显示作者主页。
   const [author, setAuthor] = useState(authorFromURL)
   const [keyword, setKeyword] = useState(queryFromURL)
   const [section, setSection] = useState(keyword ? 'search' : 'latest')
@@ -59,6 +61,8 @@ export default function App() {
   const [previewVideo, setPreviewVideo] = useState(null)
   const [changes, setChanges] = useState({})
   const [commentCounts, setCommentCounts] = useState({})
+  // 渲染用 session，异步回调用 activeSession.current 检查请求期间是否换了账号。
+  // 修改 ref 的 current 不会触发渲染，所以 updateSession 会同时更新两者。
   const activeSession = useRef(session)
   const requests = useRef(new Map())
   const feedbackTimer = useRef(0)
@@ -146,6 +150,7 @@ export default function App() {
     if (!activeSession.current) setDialog('account')
   }, [refreshSession, updateSession])
 
+  // 同一个自定义 Hook 调用三次，各自保存列表和分页位置。最新流默认加载，热门和关注按需加载。
   const feedSession = { accountID: session?.account_id, activeSession, onSessionExpired: handleSessionExpired }
   const latest = useVideoFeed({ ...feedSession, kind: 'latest' })
   const popularVideos = useVideoFeed({ ...feedSession, kind: 'popularity', enabled: section === 'popularity' })
@@ -220,6 +225,7 @@ export default function App() {
 
   useEffect(() => () => clearTimeout(feedbackTimer.current), [])
 
+  // 多个页面可能展示同一条视频。优先使用按视频 ID 保存的点赞变更，未操作过的再查点赞列表。
   const favoriteIDs = new Set(favorites.videos.map((video) => video.id))
   function getLike(video) {
     return changes[video.id] || { liked: favoriteIDs.has(video.id), count: video.count, pending: false }
@@ -258,6 +264,7 @@ export default function App() {
     if (requests.current.has(video.id) || favorites.pending) return false
     const controller = new AbortController()
     requests.current.set(video.id, controller)
+    // 这里用乐观更新，先改变爱心和计数，pending 期间禁用按钮。请求失败时用 previous 回滚。
     const updated = { liked: next, count: Math.max(0, previous.count + (next ? 1 : -1)), pending: true }
     setChanges((value) => ({ ...value, [video.id]: updated }))
     request(next ? '/video/like' : '/video/unlike', {
@@ -464,6 +471,8 @@ export default function App() {
   const followSection = section === 'follow'
   const popularSection = section === 'popularity'
   const searchSection = section === 'search'
+  // 读首页时沿着 latest → feedSource → source → visibleVideos 追踪数据。
+  // 单条预览和“我的点赞”有自己的数据源，最后统一过滤已删除的视频。
   const feedSource = popularSection ? popularVideos : followSection ? followingVideos : latest
   const preview = useMemo(() => previewVideo && { videos: [previewVideo] }, [previewVideo])
   const source = preview || (likedSection ? favorites : feedSource)
@@ -472,6 +481,7 @@ export default function App() {
   const { load, hasMore, pending, error } = feedSource
   const canLoadFeed = !preview && (section === 'latest' || popularSection || (followSection && !!session))
 
+  // 过滤后没有可见视频时，Feed 不会挂载，改由 App 继续翻页。
   useEffect(() => {
     if (canLoadFeed && !visibleVideos.length && hasMore && !pending && !error) {
       load(false)
@@ -487,6 +497,7 @@ export default function App() {
   const pageTitle = author ? '作者主页' : sectionTitle
   const backLabel = author && !previewing ? '返回上一页' : '返回' + pageTitle
   const refreshLabel = author || profileSection ? '刷新' + pageTitle : '刷新列表'
+  // 把多处播放器共用的属性（props）放在一起。Feed 用 getLike 读取状态，点击时通过 onLike 调回 like。
   const feedProps = {
     audio, onVolume: changeVolume, onMute: () => setAudio((current) => ({ ...current, muted: !current.muted })),
     modalOpen, getLike, onLike: like, onShare: openShare, shareVideoID: shareVideo?.id, onComments: openComments,
@@ -494,6 +505,7 @@ export default function App() {
     watchAccountID: session?.account_id, onWatch: recordWatch,
   }
   const baseFeedProps = author ? { ...feedProps, modalOpen: true, onActiveVideo: null } : feedProps
+  // 切换视频时 key 随之改变，React 会重新创建评论面板，清空上一条视频的草稿和列表。
   const comments = commentVideo && <>
     <div className="comments-scrim" aria-hidden="true" onClick={closeComments} />
     <Comments key={commentVideo.id} video={commentVideo} session={session} onClose={closeComments} onAuthor={openAuthor}
@@ -582,6 +594,7 @@ export default function App() {
             }}><RefreshCw size={18} /></button>}
         </div>
       </header>
+      {/* 从这里看页面分支。默认首页有数据时渲染 Feed，其他情况显示加载、错误或空列表提示。 */}
       <div className="page-stack">
         <div className="page-base" inert={author ? '' : undefined}>
           {profileSection && !previewVideo ? <Profile key={session?.account_id} {...profileProps} onPlay={setPreviewVideo} />
